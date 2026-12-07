@@ -1,0 +1,827 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Subscription Sharing</title>
+<style>
+:root {
+  color-scheme: dark;
+  --font-ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --bg: #111112;
+  --surface: #1b1b1c;
+  --elevated: #212123;
+  --fg: #e3e3e4;
+  --fg-2: #a7a7ab;
+  --muted: #7b7b7f;
+  --meta: #56565a;
+  --border: #2b2b2d;
+  --border-soft: #212122;
+  --primary: #e3e3e4;
+  --primary-hover: #cbcbcc;
+  --primary-on: #111112;
+  --accent: #00a2fb;
+  --success: #10b981;
+  --warn: #f59e0b;
+  --danger: #ef4444;
+  --shade: #000000;
+  --thumb-bg: #3f3f42;
+  --knob-bg: var(--fg);
+  --thread-field: color-mix(in srgb, var(--fg) 5%, transparent);
+  --overlay-mask: rgb(0 0 0 / 0.5);
+  --shadow-edge: 0 0 0 1px color-mix(in srgb, var(--fg) 7%, transparent), 0 1px 2px color-mix(in srgb, var(--shade) 30%, transparent);
+  --shadow-raised: 0 0 0 1px color-mix(in srgb, var(--fg) 10%, transparent), 0 2px 6px color-mix(in srgb, var(--shade) 35%, transparent);
+  --shadow-float: 0 0 0 1px color-mix(in srgb, var(--fg) 10%, transparent), 0 8px 24px color-mix(in srgb, var(--shade) 40%, transparent);
+  --shadow-control: 0 0 0 1px color-mix(in srgb, var(--fg) 8%, transparent), inset 0 1px 0 color-mix(in srgb, var(--fg) 6%, transparent), 0 1px 2px color-mix(in srgb, var(--shade) 30%, transparent);
+  --shadow-well: inset 0 0 0 1px color-mix(in srgb, var(--fg) 8%, transparent), inset 0 1px 2px color-mix(in srgb, var(--shade) 28%, transparent);
+  --shadow-selected: 0 0 0 1px color-mix(in srgb, var(--fg) 15%, transparent), 0 2px 6px color-mix(in srgb, var(--shade) 35%, transparent);
+  --shadow-primary: inset 0 1px 0 rgb(255 255 255 / 0.18), inset 0 -1px 0 color-mix(in srgb, var(--shade) 22%, transparent), 0 1px 2px color-mix(in srgb, var(--shade) 30%, transparent);
+  --shadow-focus: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent);
+  --select-surface: var(--elevated);
+  --radius-xs: 2px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+  --radius-xl: 12px;
+  --text-caption: 12px;
+  --text-body: 13px;
+  --text-title: 16px;
+  --text-heading: 20px;
+  --text-figure: 24px;
+  --text-display: 32px;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f7f7f8;
+  --surface: #f0f0f2;
+  --elevated: #fefefe;
+  --fg: #1e1e20;
+  --fg-2: #525255;
+  --muted: #78787c;
+  --meta: #9b9b9e;
+  --border: #dcdcde;
+  --border-soft: #e3e3e5;
+  --primary: #1e1e20;
+  --primary-hover: #303032;
+  --primary-on: #fefefe;
+  --accent: #1c6ba3;
+  --success: #059669;
+  --warn: #b45309;
+  --danger: #dc2626;
+  --shade: #0e0e0f;
+  --thumb-bg: #fefefe;
+  --knob-bg: var(--bg);
+  --overlay-mask: rgb(0 0 0 / 0.25);
+  --shadow-edge: 0 0 0 1px color-mix(in srgb, var(--fg) 9%, transparent), 0 1px 2px color-mix(in srgb, var(--shade) 6%, transparent);
+  --shadow-control: 0 0 0 1px color-mix(in srgb, var(--fg) 12%, transparent), 0 1px 2px color-mix(in srgb, var(--shade) 8%, transparent);
+  --shadow-well: inset 0 0 0 1px color-mix(in srgb, var(--fg) 10%, transparent), inset 0 1px 2px color-mix(in srgb, var(--shade) 5%, transparent);
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font-ui); font-size: var(--text-body); line-height: 1.5; }
+body { min-height: 100vh; }
+button, input, select { font: inherit; color: inherit; }
+.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.muted { color: var(--muted); }
+.caption { font-size: var(--text-caption); }
+.warn { color: var(--warn); }
+.danger { color: var(--danger); }
+
+.page { padding: 20px 24px 40px; display: flex; flex-direction: column; gap: 16px; max-width: 1280px; }
+.bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+
+.segmented { display: inline-flex; padding: 2px; border-radius: var(--radius-md); background: var(--thread-field); box-shadow: var(--shadow-well); }
+.segmented button { min-height: 28px; padding: 4px 12px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--fg-2); cursor: pointer; white-space: nowrap; transition: background-color .12s, color .12s, box-shadow .12s; }
+.segmented button[aria-pressed="true"] { background: var(--thumb-bg); color: var(--fg); font-weight: 500; box-shadow: var(--shadow-control); }
+.segmented button:focus-visible, .btn:focus-visible, .field:focus-visible, input[type=range]:focus-visible { outline: none; box-shadow: var(--shadow-focus); }
+
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 32px; padding: 0 12px; border: 0; border-radius: var(--radius-md); background: color-mix(in srgb, var(--fg) 6%, transparent); color: var(--fg); box-shadow: var(--shadow-control); cursor: pointer; white-space: nowrap; transition: background-color .12s, box-shadow .12s, opacity .12s; }
+.btn:hover:enabled { background: color-mix(in srgb, var(--fg) 10%, transparent); }
+.btn.sm { height: 28px; padding: 0 10px; }
+.btn.icon { width: 28px; padding: 0; }
+.btn.ghost { background: transparent; box-shadow: none; }
+.btn.ghost:hover:enabled { background: color-mix(in srgb, var(--fg) 6%, transparent); }
+.btn.primary { background: var(--primary) linear-gradient(to bottom, rgb(255 255 255 / 0.07), transparent 30%); color: var(--primary-on); box-shadow: var(--shadow-primary); }
+.btn.primary:hover:enabled { background-color: var(--primary-hover); }
+.btn:disabled { opacity: .5; cursor: not-allowed; box-shadow: none; }
+.btn[aria-busy="true"] { cursor: progress; opacity: .7; }
+
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+.stat { padding: 14px 16px; border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-edge); display: flex; flex-direction: column; gap: 4px; }
+.stat .label { font-size: var(--text-caption); color: var(--muted); }
+.stat .value { font-family: var(--font-mono); font-size: var(--text-figure); line-height: 1.2; font-variant-numeric: tabular-nums; }
+
+.panel { border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-edge); overflow: auto; }
+table { width: 100%; border-collapse: collapse; }
+th { height: 36px; padding: 0 16px; text-align: left; font-size: var(--text-caption); font-weight: 500; color: var(--muted); white-space: nowrap; }
+td { padding: 12px 16px; vertical-align: middle; }
+thead tr, tbody tr:not(:last-child) { box-shadow: inset 0 -1px 0 var(--border-soft); }
+tbody tr { transition: background-color .12s; }
+tbody tr:hover { background: color-mix(in srgb, var(--fg) 3%, transparent); }
+td.num, th.num { text-align: right; }
+td.actions { text-align: right; width: 1%; }
+
+.badge { display: inline-flex; align-items: center; height: 20px; padding: 0 6px; border-radius: var(--radius-sm); font-size: var(--text-caption); background: color-mix(in srgb, var(--fg) 6%, transparent); color: var(--fg-2); white-space: nowrap; }
+.badge.accent { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
+.badge.warn { background: color-mix(in srgb, var(--warn) 14%, transparent); color: var(--warn); }
+.badge.danger { background: color-mix(in srgb, var(--danger) 12%, transparent); color: var(--danger); }
+.chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.chip { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 6px; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--fg) 6%, transparent); font-family: var(--font-mono); font-size: var(--text-caption); color: var(--fg-2); white-space: nowrap; }
+.chip.stale { color: var(--warn); background: color-mix(in srgb, var(--warn) 12%, transparent); }
+.chip button { border: 0; padding: 0 2px; background: transparent; color: var(--muted); cursor: pointer; line-height: 1; }
+.chip button:hover { color: var(--fg); }
+
+.backdrop { position: fixed; inset: 0; background: var(--overlay-mask); }
+.drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(440px, 100vw); display: flex; flex-direction: column; background: var(--elevated); box-shadow: var(--shadow-float); }
+.drawer header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 16px 20px 12px; }
+.drawer h2 { margin: 0; font-size: var(--text-title); font-weight: 600; }
+.drawer .body { flex: 1; overflow: auto; padding: 4px 20px 20px; display: flex; flex-direction: column; gap: 18px; }
+.drawer footer { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 20px; box-shadow: inset 0 1px 0 var(--border-soft); }
+.form-field { display: flex; flex-direction: column; gap: 6px; }
+.form-field > .label { font-weight: 500; }
+.form-field > .label .req { color: var(--danger); margin-left: 2px; }
+.ordered { display: flex; flex-direction: column; gap: 4px; }
+.ordered .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 32px; padding: 0 4px 0 10px; border-radius: var(--radius-md); background: var(--thread-field); box-shadow: var(--shadow-well); }
+.ordered .row .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ordered .row.stale .name { color: var(--warn); }
+.ordered .row .tools { display: flex; gap: 2px; }
+.field { height: 32px; width: 100%; padding: 0 10px; border: 0; border-radius: var(--radius-md); background: var(--thread-field); box-shadow: var(--shadow-well); }
+select.field { appearance: none; padding-right: 28px; background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%); background-position: calc(100% - 15px) 14px, calc(100% - 10px) 14px; background-size: 5px 5px; background-repeat: no-repeat; cursor: pointer; }
+select.field option { background: var(--elevated); color: var(--fg); }
+
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 12px; }
+.card { padding: 16px; border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-edge); display: flex; flex-direction: column; gap: 14px; }
+.card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.card-head .title { font-weight: 500; overflow-wrap: anywhere; }
+.metrics { display: grid; grid-template-columns: auto 1fr 1fr; column-gap: 16px; row-gap: 6px; align-items: baseline; }
+.metrics .head { font-size: var(--text-caption); color: var(--muted); text-align: right; }
+.metrics .label { color: var(--fg-2); }
+.metrics .value { font-family: var(--font-mono); text-align: right; font-variant-numeric: tabular-nums; }
+.limit { display: flex; flex-direction: column; gap: 4px; }
+.limit-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-weight: 500; }
+.limit-head .mono { font-weight: 400; }
+input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 20px; margin: 0; background: transparent; cursor: pointer; border-radius: var(--radius-xs); }
+input[type=range]::-webkit-slider-runnable-track { height: 6px; border-radius: var(--radius-xs); background: linear-gradient(to right, var(--accent) var(--fill), var(--thread-field) var(--fill)); box-shadow: var(--shadow-well); }
+input[type=range]::-moz-range-track { height: 6px; border-radius: var(--radius-xs); background: linear-gradient(to right, var(--accent) var(--fill), var(--thread-field) var(--fill)); box-shadow: var(--shadow-well); }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; margin-top: -4px; border-radius: 50%; background: var(--knob-bg); box-shadow: var(--shadow-raised); }
+input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: var(--knob-bg); box-shadow: var(--shadow-raised); }
+input[type=range]:disabled { opacity: .5; cursor: not-allowed; }
+.card-foot { display: flex; justify-content: flex-end; }
+
+.empty { padding: 40px 16px; text-align: center; color: var(--muted); }
+.notice { padding: 10px 14px; border-radius: var(--radius-md); background: color-mix(in srgb, var(--warn) 10%, transparent); color: var(--warn); }
+.notice.error { background: color-mix(in srgb, var(--danger) 10%, transparent); color: var(--danger); }
+.signin { max-width: 380px; margin: 12vh auto; padding: 24px; border-radius: var(--radius-xl); background: var(--surface); box-shadow: var(--shadow-edge); display: flex; flex-direction: column; gap: 14px; }
+.signin h1 { margin: 0; font-size: var(--text-title); font-weight: 600; }
+.toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); max-width: min(520px, calc(100vw - 32px)); padding: 10px 14px; border-radius: var(--radius-md); background: var(--elevated); box-shadow: var(--shadow-float); }
+.toast.error { color: var(--danger); }
+.skeleton { height: 96px; border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-edge); }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+'use strict';
+(function () {
+  var PLUGIN = '/v0/management/cpa-subscription-sharing';
+  var TOKENS = ['--bg', '--surface', '--elevated', '--fg', '--fg2', '--fg-2', '--muted', '--meta', '--border', '--border-soft',
+    '--accent', '--primary', '--primary-hover', '--primary-ink', '--primary-on', '--success', '--warn', '--danger',
+    '--shadow-edge', '--shadow-raised', '--shadow-float', '--shadow-control', '--shadow-well', '--shadow-selected',
+    '--shadow-primary', '--shadow-focus', '--select-surface', '--thumb-bg', '--knob-bg', '--thread-field', '--shade',
+    '--overlay-mask', '--radius-xs', '--radius-sm', '--radius-md', '--radius-lg', '--radius-xl', '--text-caption',
+    '--text-body', '--text-title', '--text-heading', '--text-figure', '--text-display', '--font-ui', '--font-mono'];
+  // OMC names a few tokens differently from the CPAMC names plugins were written against.
+  var ALIASES = { '--fg2': '--fg-2', '--primary-ink': '--primary-on' };
+
+  var STRINGS = {
+    en: {
+      title: 'Subscription Sharing', keys: 'Client keys', connections: 'Shared connections', reload: 'Reload',
+      stat_keys: 'Client keys', stat_scoped: 'Selected connections', stat_shared: 'Shared connections', stat_borrowed: 'Borrowed tokens, 7 days',
+      col_key: 'Key', col_mode: 'Routing', col_primary: 'Primary', col_shared: 'Shared', col_requests: 'Requests, 7 days', col_tokens: 'Tokens, 7 days',
+      routing: 'Connection routing', routing_mode: 'Routing mode', routing_all: 'All connections', routing_scoped: 'Selected connections',
+      routing_primary: 'Primary connections', routing_shared: 'Shared Claude connections', add_connection: 'Add a connection',
+      usage_split: '{own} own, {borrowed} borrowed', removed_key: 'Removed key', unavailable: 'Unavailable',
+      cancel: 'Cancel', save: 'Save', move_up: 'Move up', remove: 'Remove', refresh: 'Refresh quota',
+      five_hour: '5-hour', weekly: 'Weekly', remaining: 'Remaining', others_used: 'Others used', resets: 'Resets',
+      sharing_five_hour: 'Others, 5-hour window', sharing_weekly: 'Others, weekly window',
+      no_reading: 'No reading yet', closed: 'Closed to borrowers', not_started: 'Not started',
+      owners_borrowers: '{owners} owners, {borrowers} borrowers', no_keys: 'No client keys are configured in CPA.',
+      no_connections: 'No Claude connections.', keys_unavailable: 'Client keys could not be read from CPA.',
+      signin_title: 'Sign in to CPA', signin_key: 'Management key', signin: 'Sign in', saved: 'Saved',
+      conflict: 'Routing changed elsewhere. The latest state is loaded.'
+    },
+    zh: {
+      title: '订阅共享', keys: '客户端密钥', connections: '共享连接', reload: '重新加载',
+      stat_keys: '客户端密钥', stat_scoped: '指定连接', stat_shared: '共享连接', stat_borrowed: '借用令牌，7 天',
+      col_key: '密钥', col_mode: '路由', col_primary: '主用', col_shared: '共享', col_requests: '请求，7 天', col_tokens: '令牌，7 天',
+      routing: '连接路由', routing_mode: '路由模式', routing_all: '全部连接', routing_scoped: '指定连接',
+      routing_primary: '主用连接', routing_shared: '共享 Claude 连接', add_connection: '添加连接',
+      usage_split: '自有 {own}，借用 {borrowed}', removed_key: '已移除的密钥', unavailable: '不可用',
+      cancel: '取消', save: '保存', move_up: '上移', remove: '移除', refresh: '刷新额度',
+      five_hour: '5 小时', weekly: '每周', remaining: '剩余', others_used: '其他密钥已用', resets: '重置',
+      sharing_five_hour: '其他密钥，5 小时窗口', sharing_weekly: '其他密钥，每周窗口',
+      no_reading: '暂无读数', closed: '已停止外借', not_started: '未开始',
+      owners_borrowers: '{owners} 个所有者，{borrowers} 个借用者', no_keys: 'CPA 中未配置客户端密钥。',
+      no_connections: '没有 Claude 连接。', keys_unavailable: '无法从 CPA 读取客户端密钥。',
+      signin_title: '登录 CPA', signin_key: '管理密钥', signin: '登录', saved: '已保存',
+      conflict: '路由已在别处更改，已加载最新状态。'
+    },
+    'zh-Hant': {
+      title: '訂閱共享', keys: '用戶端金鑰', connections: '共享連線', reload: '重新載入',
+      stat_keys: '用戶端金鑰', stat_scoped: '指定連線', stat_shared: '共享連線', stat_borrowed: '借用權杖，7 天',
+      col_key: '金鑰', col_mode: '路由', col_primary: '主要', col_shared: '共享', col_requests: '請求，7 天', col_tokens: '權杖，7 天',
+      routing: '連線路由', routing_mode: '路由模式', routing_all: '全部連線', routing_scoped: '指定連線',
+      routing_primary: '主要連線', routing_shared: '共享 Claude 連線', add_connection: '新增連線',
+      usage_split: '自有 {own}，借用 {borrowed}', removed_key: '已移除的金鑰', unavailable: '無法使用',
+      cancel: '取消', save: '儲存', move_up: '上移', remove: '移除', refresh: '重新整理額度',
+      five_hour: '5 小時', weekly: '每週', remaining: '剩餘', others_used: '其他金鑰已用', resets: '重設',
+      sharing_five_hour: '其他金鑰，5 小時視窗', sharing_weekly: '其他金鑰，每週視窗',
+      no_reading: '尚無讀數', closed: '已停止外借', not_started: '未開始',
+      owners_borrowers: '{owners} 個擁有者，{borrowers} 個借用者', no_keys: 'CPA 中未設定用戶端金鑰。',
+      no_connections: '沒有 Claude 連線。', keys_unavailable: '無法從 CPA 讀取用戶端金鑰。',
+      signin_title: '登入 CPA', signin_key: '管理金鑰', signin: '登入', saved: '已儲存',
+      conflict: '路由已在別處變更，已載入最新狀態。'
+    }
+  };
+
+  var app = document.getElementById('app');
+  var ui = {
+    lang: 'en', view: 'keys', managementKey: '', loading: true, error: '', keysError: false,
+    clientKeys: [], plugin: null, drawer: null, drafts: {}, busy: {}, toast: null
+  };
+
+  // Host presentation -----------------------------------------------------------------
+
+  function hostWindows() {
+    var out = [];
+    [window.parent, window.top].forEach(function (w) {
+      try {
+        if (w && w !== window && w.document && out.indexOf(w) < 0) out.push(w);
+      } catch (e) { /* cross-origin host */ }
+    });
+    return out;
+  }
+
+  function resolveLang(value) {
+    value = String(value || '').toLowerCase();
+    if (value.indexOf('zh') === 0) return /hant|tw|hk|mo/.test(value) ? 'zh-Hant' : 'zh';
+    return 'en';
+  }
+
+  function syncPresentation() {
+    var root = document.documentElement;
+    var hosts = hostWindows();
+    var top = hosts[hosts.length - 1];
+    var mode = '';
+    var lang = '';
+    if (top) {
+      var computed = top.getComputedStyle(top.document.documentElement);
+      TOKENS.forEach(function (token) {
+        var value = computed.getPropertyValue(token).trim();
+        if (!value && ALIASES[token]) value = computed.getPropertyValue(ALIASES[token]).trim();
+        if (value) root.style.setProperty(token, value);
+        else root.style.removeProperty(token);
+      });
+      if (!computed.getPropertyValue('--fg-2').trim() && computed.getPropertyValue('--fg2').trim()) root.style.setProperty('--fg-2', computed.getPropertyValue('--fg2').trim());
+      if (!computed.getPropertyValue('--primary-on').trim() && computed.getPropertyValue('--primary-ink').trim()) root.style.setProperty('--primary-on', computed.getPropertyValue('--primary-ink').trim());
+    }
+    hosts.forEach(function (w) {
+      var el = w.document.documentElement;
+      mode = mode || el.getAttribute('data-theme') || el.getAttribute('data-theme-mode') || '';
+      lang = lang || el.getAttribute('lang') || '';
+    });
+    if (mode !== 'light' && mode !== 'dark') {
+      mode = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+    }
+    root.setAttribute('data-theme', mode);
+    root.style.colorScheme = mode;
+    var nextLang = resolveLang(lang || navigator.language);
+    root.setAttribute('lang', nextLang === 'zh' ? 'zh-CN' : nextLang);
+    if (nextLang !== ui.lang) {
+      ui.lang = nextLang;
+      render();
+    }
+  }
+
+  function watchPresentation() {
+    hostWindows().forEach(function (w) {
+      var observer = new MutationObserver(syncPresentation);
+      observer.observe(w.document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-theme-mode', 'lang', 'style', 'class'] });
+      if (w.document.head) observer.observe(w.document.head, { childList: true, subtree: true, characterData: true });
+    });
+    if (window.matchMedia) window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', syncPresentation);
+  }
+
+  // Text ------------------------------------------------------------------------------
+
+  function t(key, vars) {
+    var text = (STRINGS[ui.lang] && STRINGS[ui.lang][key]) || STRINGS.en[key] || key;
+    Object.keys(vars || {}).forEach(function (name) { text = text.replace('{' + name + '}', vars[name]); });
+    return text;
+  }
+
+  function esc(value) {
+    return String(value == null ? '' : value).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  function formatCount(n) {
+    n = Number(n || 0);
+    if (n >= 1e9) return (n / 1e9).toFixed(1).replace(/\.0$/, '') + 'B';
+    if (n >= 1e6) return (n / 1e6).toFixed(1).replace(/\.0$/, '') + 'M';
+    if (n >= 1e4) return (n / 1e3).toFixed(1).replace(/\.0$/, '') + 'K';
+    return n.toLocaleString();
+  }
+
+  function formatPercent(value) {
+    if (value > 0 && value < 1) return '<1%';
+    return Math.round(value) + '%';
+  }
+
+  function formatReset(ms) {
+    if (!ms) return t('not_started');
+    var minutes = Math.max(0, Math.round((ms - Date.now()) / 60000));
+    if (minutes < 1) return '<1m';
+    if (minutes < 60) return minutes + 'm';
+    var hours = Math.floor(minutes / 60);
+    if (hours < 24) return hours + 'h ' + (minutes % 60) + 'm';
+    return Math.floor(hours / 24) + 'd ' + (hours % 24) + 'h';
+  }
+
+  function maskKey(key) {
+    if (key.length <= 8) return '••••';
+    var dash = key.indexOf('-');
+    var prefix = dash > 0 && dash <= 6 ? key.slice(0, dash + 1) : key.slice(0, 3);
+    return prefix + '...' + key.slice(-4);
+  }
+
+  // Credentials -----------------------------------------------------------------------
+
+  function readStoredKey() {
+    try {
+      var stored = window.localStorage.getItem('cli-proxy-auth');
+      if (!stored) return '';
+      var json = stored;
+      var prefix = 'enc::v2::';
+      if (stored.indexOf(prefix) === 0) {
+        var binary = atob(stored.slice(prefix.length));
+        var salt = new TextEncoder().encode('cli-proxy-api-webui::secure-storage|' + location.host);
+        var bytes = new Uint8Array(binary.length);
+        for (var i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i) ^ salt[i % salt.length];
+        json = new TextDecoder().decode(bytes);
+      }
+      var parsed = JSON.parse(json);
+      return (parsed && parsed.state && parsed.state.managementKey) || '';
+    } catch (e) {
+      return '';
+    }
+  }
+
+  // SHA-256 for caller_scope. crypto.subtle only exists in secure contexts, and CPA is
+  // often served over plain HTTP on a LAN, so a small fallback keeps hashing local.
+  function sha256Fallback(bytes) {
+    var K = [0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967, 0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070, 0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2];
+    var H = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+    var length = bytes.length;
+    var padded = new Uint8Array(((length + 9 + 63) >> 6) << 6);
+    padded.set(bytes);
+    padded[length] = 0x80;
+    var view = new DataView(padded.buffer);
+    view.setUint32(padded.length - 8, Math.floor(length / 0x20000000));
+    view.setUint32(padded.length - 4, (length << 3) >>> 0);
+    var W = new Uint32Array(64);
+    for (var offset = 0; offset < padded.length; offset += 64) {
+      for (var i = 0; i < 16; i += 1) W[i] = view.getUint32(offset + i * 4);
+      for (i = 16; i < 64; i += 1) {
+        var s0 = ror(W[i - 15], 7) ^ ror(W[i - 15], 18) ^ (W[i - 15] >>> 3);
+        var s1 = ror(W[i - 2], 17) ^ ror(W[i - 2], 19) ^ (W[i - 2] >>> 10);
+        W[i] = (W[i - 16] + s0 + W[i - 7] + s1) >>> 0;
+      }
+      var a = H[0], b = H[1], c = H[2], d = H[3], e = H[4], f = H[5], g = H[6], h = H[7];
+      for (i = 0; i < 64; i += 1) {
+        var t1 = (h + (ror(e, 6) ^ ror(e, 11) ^ ror(e, 25)) + ((e & f) ^ (~e & g)) + K[i] + W[i]) >>> 0;
+        var t2 = ((ror(a, 2) ^ ror(a, 13) ^ ror(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) >>> 0;
+        h = g; g = f; f = e; e = (d + t1) >>> 0; d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+      }
+      H = [H[0] + a, H[1] + b, H[2] + c, H[3] + d, H[4] + e, H[5] + f, H[6] + g, H[7] + h].map(function (x) { return x >>> 0; });
+    }
+    return H.map(function (x) { return ('00000000' + x.toString(16)).slice(-8); }).join('');
+    function ror(x, n) { return (x >>> n) | (x << (32 - n)); }
+  }
+
+  function callerScope(key) {
+    var bytes = new TextEncoder().encode('cli-proxy-api:caller-scope:v1\u0000' + key.trim());
+    if (window.crypto && window.crypto.subtle) {
+      return window.crypto.subtle.digest('SHA-256', bytes).then(function (digest) {
+        return Array.prototype.map.call(new Uint8Array(digest), function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
+      });
+    }
+    return Promise.resolve(sha256Fallback(bytes));
+  }
+
+  // API -------------------------------------------------------------------------------
+
+  function request(method, path, body) {
+    var init = { method: method, headers: { Authorization: 'Bearer ' + ui.managementKey }, cache: 'no-store' };
+    if (body !== undefined) {
+      init.headers['Content-Type'] = 'application/json';
+      init.body = JSON.stringify(body);
+    }
+    return fetch(path, init).then(function (resp) {
+      return resp.text().then(function (text) {
+        var data = null;
+        try { data = text ? JSON.parse(text) : null; } catch (e) { data = null; }
+        if (!resp.ok) {
+          var err = new Error((data && (data.error || data.message)) || ('HTTP ' + resp.status));
+          err.status = resp.status;
+          throw err;
+        }
+        return data;
+      });
+    });
+  }
+
+  function keyList(data) {
+    if (Array.isArray(data)) return data;
+    if (data && typeof data === 'object') {
+      if (Array.isArray(data['api-keys'])) return data['api-keys'];
+      for (var name in data) if (Array.isArray(data[name])) return data[name];
+    }
+    throw new Error('unexpected api-keys response');
+  }
+
+  function loadClientKeys() {
+    return request('GET', '/v8/management/config/api-keys')
+      .then(keyList)
+      .catch(function () { return request('GET', '/v0/management/api-keys').then(keyList); })
+      .then(function (keys) {
+        keys = keys.map(function (k) { return typeof k === 'string' ? k : (k && (k['api-key'] || k.key)) || ''; })
+          .map(function (k) { return k.trim(); }).filter(Boolean);
+        return Promise.all(keys.map(function (key) {
+          return callerScope(key).then(function (scope) { return { scope: scope, label: maskKey(key) }; });
+        }));
+      });
+  }
+
+  function load() {
+    ui.loading = !ui.plugin;
+    render();
+    return Promise.all([
+      request('GET', PLUGIN + '/state'),
+      loadClientKeys().then(function (keys) { ui.keysError = false; return keys; }, function (err) {
+        if (err.status === 401) throw err;
+        ui.keysError = true;
+        return [];
+      })
+    ]).then(function (results) {
+      ui.plugin = results[0];
+      ui.clientKeys = results[1];
+      ui.error = '';
+    }, function (err) {
+      if (err.status === 401) {
+        ui.managementKey = '';
+        sessionStorage.removeItem('cpa-subscription-sharing:key');
+      }
+      ui.error = err.message;
+    }).then(function () {
+      ui.loading = false;
+      render();
+    });
+  }
+
+  function showToast(message, isError) {
+    ui.toast = { message: message, error: !!isError };
+    render();
+    clearTimeout(showToast.timer);
+    showToast.timer = setTimeout(function () { ui.toast = null; render(); }, 3200);
+  }
+
+  function mutate(method, path, body) {
+    return request(method, path, body).then(function (state) {
+      ui.plugin = state;
+      render();
+      return state;
+    }, function (err) {
+      if (err.status === 409) {
+        showToast(t('conflict'), true);
+        load();
+      } else {
+        showToast(err.message, true);
+      }
+      throw err;
+    });
+  }
+
+  // Model -----------------------------------------------------------------------------
+
+  function connectionsByIndex() {
+    var map = {};
+    var names = {};
+    (ui.plugin.connections || []).forEach(function (c) { names[c.name] = (names[c.name] || 0) + 1; });
+    (ui.plugin.connections || []).forEach(function (c) {
+      c.display = !c.name || names[c.name] > 1 ? [c.name, c.auth_index].filter(Boolean).join(' / ') : c.name;
+      map[c.auth_index] = c;
+    });
+    return map;
+  }
+
+  function keyRows() {
+    var policies = ui.plugin.keys || {};
+    var seen = {};
+    var rows = ui.clientKeys.map(function (k) {
+      seen[k.scope] = true;
+      return { scope: k.scope, label: k.label, policy: policies[k.scope] || null, removed: false };
+    });
+    Object.keys(policies).forEach(function (scope) {
+      if (!seen[scope]) rows.push({ scope: scope, label: policies[scope].label || scope.slice(0, 12), policy: policies[scope], removed: true });
+    });
+    return rows;
+  }
+
+  // Views -----------------------------------------------------------------------------
+
+  function chipList(indexes, byIndex) {
+    if (!indexes || !indexes.length) return '<span class="muted">-</span>';
+    return '<div class="chips">' + indexes.map(function (index) {
+      var c = byIndex[index];
+      return '<span class="chip' + (c ? '' : ' stale') + '" title="' + esc(index) + '">' + esc(c ? c.display : index) + '</span>';
+    }).join('') + '</div>';
+  }
+
+  function keysView() {
+    var byIndex = connectionsByIndex();
+    var rows = keyRows();
+    var usage = ui.plugin.usage || {};
+    var shared = {};
+    var borrowed = 0;
+    rows.forEach(function (row) {
+      if (row.policy) (row.policy.shared || []).forEach(function (i) { shared[i] = true; });
+      borrowed += (usage[row.scope] || {}).borrowed_tokens || 0;
+    });
+    var html = '<div class="stats">' +
+      stat(t('stat_keys'), ui.clientKeys.length) +
+      stat(t('stat_scoped'), rows.filter(function (r) { return r.policy; }).length) +
+      stat(t('stat_shared'), Object.keys(shared).length) +
+      stat(t('stat_borrowed'), formatCount(borrowed)) + '</div>';
+    if (ui.keysError) html += '<div class="notice">' + esc(t('keys_unavailable')) + '</div>';
+    if (!rows.length) return html + '<div class="panel"><div class="empty">' + esc(t('no_keys')) + '</div></div>';
+    html += '<div class="panel"><table><thead><tr><th>' + esc(t('col_key')) + '</th><th>' + esc(t('col_mode')) + '</th><th>' +
+      esc(t('col_primary')) + '</th><th>' + esc(t('col_shared')) + '</th><th class="num">' + esc(t('col_requests')) +
+      '</th><th class="num">' + esc(t('col_tokens')) + '</th><th></th></tr></thead><tbody>';
+    rows.forEach(function (row) {
+      var u = usage[row.scope] || { requests: 0, tokens: 0, borrowed_requests: 0, borrowed_tokens: 0 };
+      var borrows = row.policy && row.policy.shared && row.policy.shared.length;
+      html += '<tr><td><span class="mono">' + esc(row.label) + '</span>' +
+        (row.removed ? ' <span class="badge warn">' + esc(t('removed_key')) + '</span>' : '') + '</td>' +
+        '<td>' + (row.policy ? '<span class="badge accent">' + esc(t('routing_scoped')) + '</span>' : '<span class="badge">' + esc(t('routing_all')) + '</span>') + '</td>' +
+        '<td>' + (row.policy ? chipList(row.policy.primary, byIndex) : '<span class="muted">-</span>') + '</td>' +
+        '<td>' + (row.policy ? chipList(row.policy.shared, byIndex) : '<span class="muted">-</span>') + '</td>' +
+        '<td class="num mono">' + esc(formatCount(u.requests)) + '</td>' +
+        '<td class="num"><div class="mono">' + esc(formatCount(u.tokens)) + '</div>' +
+        (borrows ? '<div class="caption muted">' + esc(t('usage_split', { own: formatCount(Math.max(u.tokens - u.borrowed_tokens, 0)), borrowed: formatCount(u.borrowed_tokens) })) + '</div>' : '') + '</td>' +
+        '<td class="actions"><button class="btn sm" data-action="open-routing" data-scope="' + esc(row.scope) + '">' + esc(t('routing')) + '</button></td></tr>';
+    });
+    return html + '</tbody></table></div>';
+  }
+
+  function stat(label, value) {
+    return '<div class="stat"><span class="label">' + esc(label) + '</span><span class="value">' + esc(value) + '</span></div>';
+  }
+
+  function connectionsView() {
+    var byIndex = connectionsByIndex();
+    var shared = {};
+    var owners = {};
+    Object.keys(ui.plugin.keys || {}).forEach(function (scope) {
+      var policy = ui.plugin.keys[scope];
+      (policy.shared || []).forEach(function (i) { shared[i] = (shared[i] || 0) + 1; });
+      (policy.primary || []).forEach(function (i) { owners[i] = (owners[i] || 0) + 1; });
+    });
+    var list = (ui.plugin.connections || []).filter(function (c) { return c.can_share || shared[c.auth_index]; });
+    if (!list.length) return '<div class="panel"><div class="empty">' + esc(t('no_connections')) + '</div></div>';
+    return '<div class="cards">' + list.map(function (c) { return connectionCard(c, owners[c.auth_index] || 0, shared[c.auth_index] || 0); }).join('') + '</div>';
+  }
+
+  function connectionCard(c, owners, borrowers) {
+    var q = c.quota;
+    var draft = ui.drafts[c.auth_index] || { five: c.others_five_hour, weekly: c.others_weekly };
+    var dirty = draft.five !== c.others_five_hour || draft.weekly !== c.others_weekly;
+    var busy = ui.busy[c.auth_index];
+    var html = '<section class="card" data-index="' + esc(c.auth_index) + '"><div class="card-head"><div><div class="title">' + esc(c.display) + '</div>' +
+      '<div class="caption muted">' + esc(t('owners_borrowers', { owners: owners, borrowers: borrowers })) + '</div></div>' +
+      '<div style="display:flex;gap:6px;align-items:center">' +
+      (borrowers && q && !q.borrowable ? '<span class="badge warn">' + esc(t('closed')) + '</span>' : '') +
+      (!c.can_share ? '<span class="badge warn">' + esc(t('unavailable')) + '</span>' : '') +
+      '<button class="btn sm ghost" data-action="refresh" data-index="' + esc(c.auth_index) + '"' + (busy === 'refresh' ? ' aria-busy="true" disabled' : '') + '>' + esc(t('refresh')) + '</button></div></div>';
+    if (q) {
+      var fiveOver = q.others_five_hour_used >= c.others_five_hour;
+      var weekOver = q.others_weekly_used >= c.others_weekly;
+      html += '<div class="metrics"><span></span><span class="head">' + esc(t('five_hour')) + '</span><span class="head">' + esc(t('weekly')) + '</span>' +
+        '<span class="label">' + esc(t('remaining')) + '</span><span class="value' + (q.five_hour_remaining <= 0 ? ' danger' : '') + '">' + formatPercent(q.five_hour_remaining) + '</span><span class="value' + (q.weekly_remaining <= 0 ? ' danger' : '') + '">' + formatPercent(q.weekly_remaining) + '</span>' +
+        '<span class="label">' + esc(t('others_used')) + '</span><span class="value' + (fiveOver ? ' warn' : '') + '">' + formatPercent(q.others_five_hour_used) + '</span><span class="value' + (weekOver ? ' warn' : '') + '">' + formatPercent(q.others_weekly_used) + '</span>' +
+        '<span class="label">' + esc(t('resets')) + '</span><span class="value" title="' + esc(q.five_hour_reset_at ? new Date(q.five_hour_reset_at).toLocaleString() : '') + '">' + esc(formatReset(q.five_hour_reset_at)) + '</span><span class="value" title="' + esc(q.weekly_reset_at ? new Date(q.weekly_reset_at).toLocaleString() : '') + '">' + esc(formatReset(q.weekly_reset_at)) + '</span></div>';
+    } else {
+      html += '<div class="muted">' + esc(t('no_reading')) + '</div>';
+    }
+    if (c.last_error) html += '<div class="caption danger">' + esc(c.last_error) + '</div>';
+    html += slider(c.auth_index, 'five', t('sharing_five_hour'), draft.five, busy) + slider(c.auth_index, 'weekly', t('sharing_weekly'), draft.weekly, busy);
+    html += '<div class="card-foot"' + (dirty ? '' : ' hidden') + '><button class="btn sm" data-action="save-limits" data-index="' + esc(c.auth_index) + '"' + (busy === 'save' ? ' aria-busy="true" disabled' : '') + '>' + esc(t('save')) + '</button></div>';
+    return html + '</section>';
+  }
+
+  function slider(index, field, label, value, busy) {
+    var id = 'limit-' + field + '-' + index.replace(/[^a-zA-Z0-9_-]/g, '_');
+    return '<div class="limit"><div class="limit-head"><span id="' + esc(id) + '">' + esc(label) + '</span><span class="mono" data-value-for="' + esc(id) + '">' + value + '%</span></div>' +
+      '<input type="range" min="0" max="100" step="5" value="' + value + '" style="--fill:' + value + '%" aria-labelledby="' + esc(id) + '" data-action="limit" data-field="' + field + '" data-index="' + esc(index) + '" data-label="' + esc(id) + '"' + (busy ? ' disabled' : '') + '></div>';
+  }
+
+  function drawerView() {
+    var d = ui.drawer;
+    var byIndex = connectionsByIndex();
+    var connections = ui.plugin.connections || [];
+    var primaryOptions = connections.filter(function (c) { return d.primary.indexOf(c.auth_index) < 0 && d.shared.indexOf(c.auth_index) < 0; });
+    var sharedOptions = connections.filter(function (c) { return c.can_share && d.primary.indexOf(c.auth_index) < 0 && d.shared.indexOf(c.auth_index) < 0; });
+    var html = '<div class="backdrop" data-action="close-drawer"></div><aside class="drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title">' +
+      '<header><div><h2 id="drawer-title">' + esc(t('routing')) + '</h2><div class="mono caption muted">' + esc(d.label) + '</div></div>' +
+      '<button class="btn sm icon ghost" data-action="close-drawer" aria-label="' + esc(t('cancel')) + '">✕</button></header><div class="body">' +
+      '<div class="form-field"><span class="label">' + esc(t('routing_mode')) + '</span><div class="segmented" role="group">' +
+      '<button data-action="mode" data-mode="all" aria-pressed="' + !d.scoped + '">' + esc(t('routing_all')) + '</button>' +
+      '<button data-action="mode" data-mode="scoped" aria-pressed="' + d.scoped + '">' + esc(t('routing_scoped')) + '</button></div></div>';
+    if (d.scoped) {
+      html += orderedField('primary', t('routing_primary'), true, d.primary, primaryOptions, byIndex);
+      html += orderedField('shared', t('routing_shared'), false, d.shared, sharedOptions, byIndex);
+    }
+    var invalid = d.scoped && !d.primary.length;
+    html += '</div><footer><button class="btn" data-action="close-drawer"' + (d.saving ? ' disabled' : '') + '>' + esc(t('cancel')) + '</button>' +
+      '<button class="btn primary" data-action="save-routing"' + (invalid || d.saving ? ' disabled' : '') + (d.saving ? ' aria-busy="true"' : '') + '>' + esc(t('save')) + '</button></footer></aside>';
+    return html;
+  }
+
+  function orderedField(list, label, required, indexes, options, byIndex) {
+    var html = '<div class="form-field"><span class="label">' + esc(label) + (required ? '<span class="req">*</span>' : '') + '</span><div class="ordered">';
+    indexes.forEach(function (index, position) {
+      var c = byIndex[index];
+      html += '<div class="row' + (c ? '' : ' stale') + '"><span class="name"><span class="mono">' + esc(c ? c.display : index) + '</span>' +
+        (c ? '' : ' <span class="badge warn">' + esc(t('unavailable')) + '</span>') + '</span><span class="tools">' +
+        (position > 0 ? '<button class="btn sm icon ghost" data-action="move-up" data-list="' + list + '" data-index="' + esc(index) + '" aria-label="' + esc(t('move_up')) + '">↑</button>' : '') +
+        '<button class="btn sm icon ghost" data-action="remove" data-list="' + list + '" data-index="' + esc(index) + '" aria-label="' + esc(t('remove')) + '">✕</button></span></div>';
+    });
+    if (options.length) {
+      html += '<select class="field" data-action="add" data-list="' + list + '"><option value="">' + esc(t('add_connection')) + '</option>' +
+        options.map(function (c) { return '<option value="' + esc(c.auth_index) + '">' + esc(c.display) + '</option>'; }).join('') + '</select>';
+    }
+    return html + '</div></div>';
+  }
+
+  function signinView() {
+    return '<form class="signin" data-action="signin"><h1>' + esc(t('signin_title')) + '</h1>' +
+      (ui.error ? '<div class="notice error">' + esc(ui.error) + '</div>' : '') +
+      '<label class="form-field"><span class="label">' + esc(t('signin_key')) + '</span><input class="field mono" type="password" name="key" autocomplete="current-password" required></label>' +
+      '<button class="btn primary" type="submit">' + esc(t('signin')) + '</button></form>';
+  }
+
+  function render() {
+    var focused = document.activeElement && document.activeElement.getAttribute('data-focus-key');
+    var html;
+    if (!ui.managementKey) {
+      html = signinView();
+    } else if (ui.loading) {
+      html = '<div class="page"><div class="skeleton"></div><div class="skeleton" style="height:240px"></div></div>';
+    } else if (!ui.plugin) {
+      html = '<div class="page"><div class="notice error">' + esc(ui.error) + '</div><div><button class="btn" data-action="reload">' + esc(t('reload')) + '</button></div></div>';
+    } else {
+      html = '<div class="page"><div class="bar"><div class="segmented" role="tablist">' +
+        '<button role="tab" data-action="view" data-view="keys" aria-pressed="' + (ui.view === 'keys') + '">' + esc(t('keys')) + '</button>' +
+        '<button role="tab" data-action="view" data-view="connections" aria-pressed="' + (ui.view === 'connections') + '">' + esc(t('connections')) + '</button></div>' +
+        '<button class="btn sm ghost" data-action="reload">' + esc(t('reload')) + '</button></div>' +
+        (ui.error ? '<div class="notice error">' + esc(ui.error) + '</div>' : '') +
+        (ui.view === 'keys' ? keysView() : connectionsView()) + '</div>' +
+        (ui.drawer ? drawerView() : '');
+    }
+    if (ui.toast) html += '<div class="toast' + (ui.toast.error ? ' error' : '') + '" role="status">' + esc(ui.toast.message) + '</div>';
+    app.innerHTML = html;
+    if (focused) {
+      var again = app.querySelector('[data-focus-key="' + focused + '"]');
+      if (again) again.focus();
+    }
+  }
+
+  // Events ----------------------------------------------------------------------------
+
+  function openRouting(scope) {
+    var row = keyRows().filter(function (r) { return r.scope === scope; })[0];
+    if (!row) return;
+    ui.drawer = {
+      scope: scope, label: row.label, existed: !!row.policy, scoped: !!row.policy, saving: false,
+      primary: row.policy ? row.policy.primary.slice() : [],
+      shared: row.policy ? (row.policy.shared || []).slice() : []
+    };
+    render();
+  }
+
+  function saveRouting() {
+    var d = ui.drawer;
+    var call;
+    if (d.scoped) {
+      call = mutate('PUT', PLUGIN + '/keys/policy', { revision: ui.plugin.revision, caller_scope: d.scope, label: d.label, primary: d.primary, shared: d.shared });
+    } else if (d.existed) {
+      call = mutate('DELETE', PLUGIN + '/keys/policy', { revision: ui.plugin.revision, caller_scope: d.scope });
+    } else {
+      ui.drawer = null;
+      render();
+      return;
+    }
+    d.saving = true;
+    render();
+    call.then(function () { ui.drawer = null; render(); }, function () { if (ui.drawer) { ui.drawer.saving = false; render(); } });
+  }
+
+  function withBusy(index, kind, promise) {
+    ui.busy[index] = kind;
+    render();
+    return promise.then(function () {}, function () {}).then(function () { delete ui.busy[index]; render(); });
+  }
+
+  app.addEventListener('click', function (event) {
+    var target = event.target.closest('[data-action]');
+    if (!target || target.tagName === 'SELECT' || target.tagName === 'INPUT' || target.tagName === 'FORM') return;
+    var action = target.getAttribute('data-action');
+    var index = target.getAttribute('data-index');
+    var d = ui.drawer;
+    switch (action) {
+      case 'view': ui.view = target.getAttribute('data-view'); render(); break;
+      case 'reload': load(); break;
+      case 'open-routing': openRouting(target.getAttribute('data-scope')); break;
+      case 'close-drawer': if (!d || !d.saving) { ui.drawer = null; render(); } break;
+      case 'mode': d.scoped = target.getAttribute('data-mode') === 'scoped'; render(); break;
+      case 'remove': d[target.getAttribute('data-list')] = d[target.getAttribute('data-list')].filter(function (i) { return i !== index; }); render(); break;
+      case 'move-up':
+        var list = d[target.getAttribute('data-list')];
+        var at = list.indexOf(index);
+        list.splice(at, 1);
+        list.splice(at - 1, 0, index);
+        render();
+        break;
+      case 'save-routing': saveRouting(); break;
+      case 'refresh': withBusy(index, 'refresh', mutate('POST', PLUGIN + '/quota/refresh', { auth_index: index })); break;
+      case 'save-limits':
+        var draft = ui.drafts[index];
+        withBusy(index, 'save', mutate('PUT', PLUGIN + '/connections/sharing', {
+          revision: ui.plugin.revision, auth_index: index, others_five_hour: draft.five, others_weekly: draft.weekly
+        }).then(function () { delete ui.drafts[index]; showToast(t('saved')); }));
+        break;
+    }
+  });
+
+  app.addEventListener('change', function (event) {
+    var target = event.target;
+    if (target.getAttribute('data-action') === 'add' && target.value) {
+      ui.drawer[target.getAttribute('data-list')].push(target.value);
+      render();
+    }
+  });
+
+  // Sliders update in place while dragged so the pointer keeps its grip.
+  app.addEventListener('input', function (event) {
+    var target = event.target;
+    if (target.getAttribute('data-action') !== 'limit') return;
+    var index = target.getAttribute('data-index');
+    var connection = (ui.plugin.connections || []).filter(function (c) { return c.auth_index === index; })[0];
+    var draft = ui.drafts[index] || { five: connection.others_five_hour, weekly: connection.others_weekly };
+    draft[target.getAttribute('data-field')] = Number(target.value);
+    ui.drafts[index] = draft;
+    target.style.setProperty('--fill', target.value + '%');
+    var label = app.querySelector('[data-value-for="' + target.getAttribute('data-label') + '"]');
+    if (label) label.textContent = target.value + '%';
+    var foot = target.closest('.card').querySelector('.card-foot');
+    foot.hidden = draft.five === connection.others_five_hour && draft.weekly === connection.others_weekly;
+  });
+
+  app.addEventListener('submit', function (event) {
+    event.preventDefault();
+    var key = event.target.elements.key.value.trim();
+    if (!key) return;
+    ui.managementKey = key;
+    sessionStorage.setItem('cpa-subscription-sharing:key', key);
+    load();
+  });
+
+  document.addEventListener('keydown', function (event) {
+    if (event.key === 'Escape' && ui.drawer && !ui.drawer.saving) {
+      ui.drawer = null;
+      render();
+    }
+  });
+
+  syncPresentation();
+  watchPresentation();
+  ui.managementKey = readStoredKey() || sessionStorage.getItem('cpa-subscription-sharing:key') || '';
+  if (ui.managementKey) load(); else render();
+  setInterval(function () { if (ui.managementKey && !ui.drawer && !document.hidden && !Object.keys(ui.drafts).length) load(); }, 60000);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+{
+  "schema_version": 1,
+  "plugin_id": "cpa-subscription-sharing",
+  "i18n": {
+    "description": {
+      "en": "Routes each client key to its own connections first and lets keys borrow shared Claude subscriptions only while the owners keep their reserved quota."
+    }
+  }
+}
