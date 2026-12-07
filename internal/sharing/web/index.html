@@ -386,7 +386,9 @@ input[type=range]:disabled { opacity: .5; cursor: not-allowed; }
   }
 
   function loadOMCKeys() {
-    var base = omcAPIBase(location.pathname);
+    // OMC rewrites location.pathname in plugin pages to hide its plugin-host prefix,
+    // so the prefix is read from the document URL, which it leaves as served.
+    var base = omcAPIBase(new URL(document.URL).pathname);
     if (!base) return Promise.resolve([]);
     return fetch(base + '/management/api-keys', { credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' } })
       .then(function (resp) { return resp.ok ? resp.json() : { keys: [] }; })
