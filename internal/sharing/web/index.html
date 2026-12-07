@@ -126,6 +126,8 @@ td.actions { text-align: right; width: 1%; }
 .badge.accent { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
 .badge.warn { background: color-mix(in srgb, var(--warn) 14%, transparent); color: var(--warn); }
 .badge.danger { background: color-mix(in srgb, var(--danger) 12%, transparent); color: var(--danger); }
+.key-name { font-weight: 600; overflow-wrap: anywhere; }
+.key-mask { margin-top: 2px; font-size: var(--text-caption); color: var(--muted); }
 .chips { display: flex; flex-wrap: wrap; gap: 4px; }
 .chip { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 6px; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--fg) 6%, transparent); font-family: var(--font-mono); font-size: var(--text-caption); color: var(--fg-2); white-space: nowrap; }
 .chip.stale { color: var(--warn); background: color-mix(in srgb, var(--warn) 12%, transparent); }
@@ -351,11 +353,41 @@ input[type=range]:disabled { opacity: .5; cursor: not-allowed; }
     return Math.floor(hours / 24) + 'd ' + (hours % 24) + 'h';
   }
 
+  // OMC's security.MaskSecret, so a key reads the same here as on OMC's key page.
   function maskKey(key) {
-    if (key.length <= 8) return '••••';
-    var dash = key.indexOf('-');
-    var prefix = dash > 0 && dash <= 6 ? key.slice(0, dash + 1) : key.slice(0, 3);
-    return prefix + '...' + key.slice(-4);
+    var runes = Array.from(key.trim());
+    var run = '••••••••';
+    if (runes.length >= 20) return runes.slice(0, 8).join('') + run + runes.slice(-4).join('');
+    if (runes.length >= 12) return runes.slice(0, 4).join('') + run + runes.slice(-2).join('');
+    return run;
+  }
+
+  // Inside OMC the page is served from <base>/api/v1/plugin-host/..., and OMC's own API
+  // shares that /api/v1 root and the console's session cookie.
+  function omcAPIBase(pathname) {
+    var at = pathname.indexOf('/plugin-host/');
+    return at > 0 ? pathname.slice(0, at) : '';
+  }
+
+  // Names come from OMC's key list. OMC lists CPA's keys in CPA's order, so a key takes
+  // the name at its own position, and only when OMC's mask there is this key's mask.
+  function attachNames(clientKeys, omcKeys) {
+    return clientKeys.map(function (k) {
+      var match = omcKeys.filter(function (item) { return item.index === k.index && item.key === k.label; })[0];
+      if (!match) {
+        var sameMask = omcKeys.filter(function (item) { return item.key === k.label; });
+        if (sameMask.length === 1) match = sameMask[0];
+      }
+      return { scope: k.scope, label: k.label, index: k.index, name: (match && match.alias || '').trim() };
+    });
+  }
+
+  function loadOMCKeys() {
+    var base = omcAPIBase(location.pathname);
+    if (!base) return Promise.resolve([]);
+    return fetch(base + '/management/api-keys', { credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' } })
+      .then(function (resp) { return resp.ok ? resp.json() : { keys: [] }; })
+      .then(function (data) { return Array.isArray(data && data.keys) ? data.keys : []; }, function () { return []; });
   }
 
   // Credentials -----------------------------------------------------------------------
@@ -460,10 +492,11 @@ input[type=range]:disabled { opacity: .5; cursor: not-allowed; }
       .then(function (keys) {
         keys = keys.map(function (k) { return typeof k === 'string' ? k : (k && (k['api-key'] || k.key)) || ''; })
           .map(function (k) { return k.trim(); }).filter(Boolean);
-        return Promise.all(keys.map(function (key) {
-          return callerScope(key).then(function (scope) { return { scope: scope, label: maskKey(key) }; });
-        }));
-      });
+        return Promise.all([loadOMCKeys()].concat(keys.map(function (key, index) {
+          return callerScope(key).then(function (scope) { return { scope: scope, label: maskKey(key), index: index }; });
+        })));
+      })
+      .then(function (results) { return attachNames(results.slice(1), results[0]); });
   }
 
   function load() {
@@ -533,7 +566,7 @@ input[type=range]:disabled { opacity: .5; cursor: not-allowed; }
     var seen = {};
     var rows = ui.clientKeys.map(function (k) {
       seen[k.scope] = true;
-      return { scope: k.scope, label: k.label, policy: policies[k.scope] || null, removed: false };
+      return { scope: k.scope, label: k.label, name: k.name, policy: policies[k.scope] || null, removed: false };
     });
     Object.keys(policies).forEach(function (scope) {
       if (!seen[scope]) rows.push({ scope: scope, label: policies[scope].label || scope.slice(0, 12), policy: policies[scope], removed: true });
@@ -574,8 +607,7 @@ input[type=range]:disabled { opacity: .5; cursor: not-allowed; }
     rows.forEach(function (row) {
       var u = usage[row.scope] || { requests: 0, tokens: 0, borrowed_requests: 0, borrowed_tokens: 0 };
       var borrows = row.policy && row.policy.shared && row.policy.shared.length;
-      html += '<tr><td><span class="mono">' + esc(row.label) + '</span>' +
-        (row.removed ? ' <span class="badge warn">' + esc(t('removed_key')) + '</span>' : '') + '</td>' +
+      html += '<tr><td>' + keyCell(row) + '</td>' +
         '<td>' + (row.policy ? '<span class="badge accent">' + esc(t('routing_scoped')) + '</span>' : '<span class="badge">' + esc(t('routing_all')) + '</span>') + '</td>' +
         '<td>' + (row.policy ? chipList(row.policy.primary, byIndex) : '<span class="muted">-</span>') + '</td>' +
         '<td>' + (row.policy ? chipList(row.policy.shared, byIndex) : '<span class="muted">-</span>') + '</td>' +
@@ -585,6 +617,12 @@ input[type=range]:disabled { opacity: .5; cursor: not-allowed; }
         '<td class="actions"><button class="btn sm" data-action="open-routing" data-scope="' + esc(row.scope) + '">' + esc(t('routing')) + '</button></td></tr>';
     });
     return html + '</tbody></table></div>';
+  }
+
+  function keyCell(row) {
+    var removed = row.removed ? ' <span class="badge warn">' + esc(t('removed_key')) + '</span>' : '';
+    if (!row.name) return '<span class="mono">' + esc(row.label) + '</span>' + removed;
+    return '<div class="key-name">' + esc(row.name) + removed + '</div><div class="mono key-mask">' + esc(row.label) + '</div>';
   }
 
   function stat(label, value) {
@@ -645,7 +683,7 @@ input[type=range]:disabled { opacity: .5; cursor: not-allowed; }
     var primaryOptions = connections.filter(function (c) { return d.primary.indexOf(c.auth_index) < 0 && d.shared.indexOf(c.auth_index) < 0; });
     var sharedOptions = connections.filter(function (c) { return c.can_share && d.primary.indexOf(c.auth_index) < 0 && d.shared.indexOf(c.auth_index) < 0; });
     var html = '<div class="backdrop" data-action="close-drawer"></div><aside class="drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title">' +
-      '<header><div><h2 id="drawer-title">' + esc(t('routing')) + '</h2><div class="mono caption muted">' + esc(d.label) + '</div></div>' +
+      '<header><div><h2 id="drawer-title">' + esc(t('routing')) + '</h2>' + (d.name ? '<div class="caption">' + esc(d.name) + '</div>' : '') + '<div class="mono caption muted">' + esc(d.label) + '</div></div>' +
       '<button class="btn sm icon ghost" data-action="close-drawer" aria-label="' + esc(t('cancel')) + '">✕</button></header><div class="body">' +
       '<div class="form-field"><span class="label">' + esc(t('routing_mode')) + '</span><div class="segmented" role="group">' +
       '<button data-action="mode" data-mode="all" aria-pressed="' + !d.scoped + '">' + esc(t('routing_all')) + '</button>' +
@@ -715,7 +753,7 @@ input[type=range]:disabled { opacity: .5; cursor: not-allowed; }
     var row = keyRows().filter(function (r) { return r.scope === scope; })[0];
     if (!row) return;
     ui.drawer = {
-      scope: scope, label: row.label, existed: !!row.policy, scoped: !!row.policy, saving: false,
+      scope: scope, label: row.label, name: row.name, existed: !!row.policy, scoped: !!row.policy, saving: false,
       primary: row.policy ? row.policy.primary.slice() : [],
       shared: row.policy ? (row.policy.shared || []).slice() : []
     };
