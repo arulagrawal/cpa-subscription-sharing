@@ -478,3 +478,25 @@ func connection(t *testing.T, view StateView, index string) ConnectionView {
 	t.Fatalf("connection %s missing", index)
 	return ConnectionView{}
 }
+
+func TestPricingMatchesLongestModelFamily(t *testing.T) {
+	p := newPricing(map[string]Price{"claude-sonnet-4-6": {Input: 9}})
+	for model, want := range map[string]float64{
+		"claude-opus-5-5":          4,
+		"claude-opus-5":            5,
+		"claude-opus-4-20250514":   15,
+		"claude-opus-4-5-20251101": 5,
+		"claude-fable-5-2":         8,
+		"claude-fable-5-1":         10,
+		"claude-sonnet-5-5":        2,
+		"claude-sonnet-4-6":        9,
+		"claude-haiku-5-5":         0.1,
+		"claude-haiku-4-5":         1,
+		"gpt-5-codex":              1.25,
+		"unknown-model":            fallbackPrice.Input,
+	} {
+		if got := p.price(model).Input; got != want {
+			t.Errorf("%s input = %v, want %v", model, got, want)
+		}
+	}
+}

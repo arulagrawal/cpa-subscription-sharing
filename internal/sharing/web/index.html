@@ -454,7 +454,7 @@ input[type=range]:disabled { opacity: .5; cursor: not-allowed; }
   }
 
   function loadClientKeys() {
-    return request('GET', '/v8/management/config/api-keys')
+    return request('GET', '/v8/management/config/access/api-keys')
       .then(keyList)
       .catch(function () { return request('GET', '/v0/management/api-keys').then(keyList); })
       .then(function (keys) {
