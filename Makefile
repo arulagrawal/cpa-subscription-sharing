@@ -1,5 +1,5 @@
 PLUGIN_ID := cpa-subscription-sharing
-VERSION   ?= 0.1.1
+VERSION   ?= 0.1.2
 GOOS      ?= $(shell go env GOOS)
 GOARCH    ?= $(shell go env GOARCH)
 EXT       := $(if $(filter darwin,$(GOOS)),dylib,so)

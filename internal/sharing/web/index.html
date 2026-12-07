@@ -88,7 +88,7 @@ button, input, select { font: inherit; color: inherit; }
 .warn { color: var(--warn); }
 .danger { color: var(--danger); }
 
-.page { padding: 20px 24px 40px; display: flex; flex-direction: column; gap: 16px; max-width: 1280px; }
+.page { padding: 20px 24px 40px; display: flex; flex-direction: column; gap: 16px; }
 .bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 
 .segmented { display: inline-flex; padding: 2px; border-radius: var(--radius-md); background: var(--thread-field); box-shadow: var(--shadow-well); }
@@ -120,16 +120,19 @@ thead tr, tbody tr:not(:last-child) { box-shadow: inset 0 -1px 0 var(--border-so
 tbody tr { transition: background-color .12s; }
 tbody tr:hover { background: color-mix(in srgb, var(--fg) 3%, transparent); }
 td.num, th.num { text-align: right; }
-td.actions { text-align: right; width: 1%; }
+td.actions { text-align: right; width: 1%; white-space: nowrap; }
+td.num { white-space: nowrap; }
 
 .badge { display: inline-flex; align-items: center; height: 20px; padding: 0 6px; border-radius: var(--radius-sm); font-size: var(--text-caption); background: color-mix(in srgb, var(--fg) 6%, transparent); color: var(--fg-2); white-space: nowrap; }
 .badge.accent { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
 .badge.warn { background: color-mix(in srgb, var(--warn) 14%, transparent); color: var(--warn); }
 .badge.danger { background: color-mix(in srgb, var(--danger) 12%, transparent); color: var(--danger); }
 .key-name { font-weight: 600; overflow-wrap: anywhere; }
-.key-mask { margin-top: 2px; font-size: var(--text-caption); color: var(--muted); }
+.key-mask { white-space: nowrap; margin-top: 2px; font-size: var(--text-caption); color: var(--muted); }
 .chips { display: flex; flex-wrap: wrap; gap: 4px; }
-.chip { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 6px; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--fg) 6%, transparent); font-family: var(--font-mono); font-size: var(--text-caption); color: var(--fg-2); white-space: nowrap; }
+.chip { display: inline-flex; align-items: center; gap: 6px; max-width: 260px; height: 22px; padding: 0 6px; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--fg) 6%, transparent); font-size: var(--text-caption); color: var(--fg-2); white-space: nowrap; }
+.chip-provider { flex: none; color: var(--muted); }
+.chip-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-family: var(--font-mono); }
 .chip.stale { color: var(--warn); background: color-mix(in srgb, var(--warn) 12%, transparent); }
 .chip button { border: 0; padding: 0 2px; background: transparent; color: var(--muted); cursor: pointer; line-height: 1; }
 .chip button:hover { color: var(--fg); }
@@ -201,7 +204,7 @@ input[type=range]:disabled { opacity: .5; cursor: not-allowed; }
     en: {
       title: 'Subscription Sharing', keys: 'Client keys', connections: 'Shared connections', reload: 'Reload',
       stat_keys: 'Client keys', stat_scoped: 'Selected connections', stat_shared: 'Shared connections', stat_borrowed: 'Borrowed tokens, 7 days',
-      col_key: 'Key', col_mode: 'Routing', col_primary: 'Primary', col_shared: 'Shared', col_requests: 'Requests, 7 days', col_tokens: 'Tokens, 7 days',
+      col_key: 'Key', col_mode: 'Routing', col_primary: 'Primary', col_shared: 'Shared', col_usage: 'Tokens, 7 days', requests_count: '{n} requests', requests_one: '1 request', edit: 'Edit',
       routing: 'Connection routing', routing_mode: 'Routing mode', routing_all: 'All connections', routing_scoped: 'Selected connections',
       routing_primary: 'Primary connections', routing_shared: 'Shared Claude connections', add_connection: 'Add a connection',
       usage_split: '{own} own, {borrowed} borrowed', removed_key: 'Removed key', unavailable: 'Unavailable',
@@ -217,7 +220,7 @@ input[type=range]:disabled { opacity: .5; cursor: not-allowed; }
     zh: {
       title: '订阅共享', keys: '客户端密钥', connections: '共享连接', reload: '重新加载',
       stat_keys: '客户端密钥', stat_scoped: '指定连接', stat_shared: '共享连接', stat_borrowed: '借用令牌，7 天',
-      col_key: '密钥', col_mode: '路由', col_primary: '主用', col_shared: '共享', col_requests: '请求，7 天', col_tokens: '令牌，7 天',
+      col_key: '密钥', col_mode: '路由', col_primary: '主用', col_shared: '共享', col_usage: '令牌，7 天', requests_count: '{n} 次请求', edit: '编辑',
       routing: '连接路由', routing_mode: '路由模式', routing_all: '全部连接', routing_scoped: '指定连接',
       routing_primary: '主用连接', routing_shared: '共享 Claude 连接', add_connection: '添加连接',
       usage_split: '自有 {own}，借用 {borrowed}', removed_key: '已移除的密钥', unavailable: '不可用',
@@ -233,7 +236,7 @@ input[type=range]:disabled { opacity: .5; cursor: not-allowed; }
     'zh-Hant': {
       title: '訂閱共享', keys: '用戶端金鑰', connections: '共享連線', reload: '重新載入',
       stat_keys: '用戶端金鑰', stat_scoped: '指定連線', stat_shared: '共享連線', stat_borrowed: '借用權杖，7 天',
-      col_key: '金鑰', col_mode: '路由', col_primary: '主要', col_shared: '共享', col_requests: '請求，7 天', col_tokens: '權杖，7 天',
+      col_key: '金鑰', col_mode: '路由', col_primary: '主要', col_shared: '共享', col_usage: '權杖，7 天', requests_count: '{n} 次請求', edit: '編輯',
       routing: '連線路由', routing_mode: '路由模式', routing_all: '全部連線', routing_scoped: '指定連線',
       routing_primary: '主要連線', routing_shared: '共享 Claude 連線', add_connection: '新增連線',
       usage_split: '自有 {own}，借用 {borrowed}', removed_key: '已移除的金鑰', unavailable: '無法使用',
@@ -550,15 +553,34 @@ input[type=range]:disabled { opacity: .5; cursor: not-allowed; }
 
   // Model -----------------------------------------------------------------------------
 
+  var PROVIDERS = { claude: 'Claude', codex: 'Codex', antigravity: 'Antigravity', gemini: 'Gemini', 'gemini-cli': 'Gemini CLI', vertex: 'Vertex', qwen: 'Qwen', iflow: 'iFlow', kimi: 'Kimi', copilot: 'Copilot', xai: 'xAI', openai: 'OpenAI' };
+
+  // A connection reads as OMC shows it: its provider and account, not its file name.
+  // Two connections with the same provider and account keep their auth index apart.
   function connectionsByIndex() {
     var map = {};
-    var names = {};
-    (ui.plugin.connections || []).forEach(function (c) { names[c.name] = (names[c.name] || 0) + 1; });
-    (ui.plugin.connections || []).forEach(function (c) {
-      c.display = !c.name || names[c.name] > 1 ? [c.name, c.auth_index].filter(Boolean).join(' / ') : c.name;
+    var seen = {};
+    var list = ui.plugin.connections || [];
+    list.forEach(function (c) {
+      c.providerName = PROVIDERS[c.provider] || (c.provider ? c.provider.charAt(0).toUpperCase() + c.provider.slice(1) : '');
+      c.short = c.label || c.email || (c.name || c.auth_index).replace(/\.json$/i, '');
+      var key = c.provider + '|' + c.short;
+      seen[key] = (seen[key] || 0) + 1;
+    });
+    list.forEach(function (c) {
+      if (seen[c.provider + '|' + c.short] > 1) c.short += ' ' + c.auth_index.slice(0, 6);
+      c.display = c.providerName ? c.short + ' (' + c.providerName + ')' : c.short;
       map[c.auth_index] = c;
     });
     return map;
+  }
+
+  function connectionChip(index, byIndex) {
+    var c = byIndex[index];
+    if (!c) return '<span class="chip stale" title="' + esc(index) + '"><span class="chip-text">' + esc(index) + '</span></span>';
+    return '<span class="chip" title="' + esc((c.name || '') + '\n' + c.auth_index) + '">' +
+      (c.providerName ? '<span class="chip-provider">' + esc(c.providerName) + '</span>' : '') +
+      '<span class="chip-text">' + esc(c.short) + '</span></span>';
   }
 
   function keyRows() {
@@ -578,10 +600,7 @@ input[type=range]:disabled { opacity: .5; cursor: not-allowed; }
 
   function chipList(indexes, byIndex) {
     if (!indexes || !indexes.length) return '<span class="muted">-</span>';
-    return '<div class="chips">' + indexes.map(function (index) {
-      var c = byIndex[index];
-      return '<span class="chip' + (c ? '' : ' stale') + '" title="' + esc(index) + '">' + esc(c ? c.display : index) + '</span>';
-    }).join('') + '</div>';
+    return '<div class="chips">' + indexes.map(function (index) { return connectionChip(index, byIndex); }).join('') + '</div>';
   }
 
   function keysView() {
@@ -602,8 +621,7 @@ input[type=range]:disabled { opacity: .5; cursor: not-allowed; }
     if (ui.keysError) html += '<div class="notice">' + esc(t('keys_unavailable')) + '</div>';
     if (!rows.length) return html + '<div class="panel"><div class="empty">' + esc(t('no_keys')) + '</div></div>';
     html += '<div class="panel"><table><thead><tr><th>' + esc(t('col_key')) + '</th><th>' + esc(t('col_mode')) + '</th><th>' +
-      esc(t('col_primary')) + '</th><th>' + esc(t('col_shared')) + '</th><th class="num">' + esc(t('col_requests')) +
-      '</th><th class="num">' + esc(t('col_tokens')) + '</th><th></th></tr></thead><tbody>';
+      esc(t('col_primary')) + '</th><th>' + esc(t('col_shared')) + '</th><th class="num">' + esc(t('col_usage')) + '</th><th></th></tr></thead><tbody>';
     rows.forEach(function (row) {
       var u = usage[row.scope] || { requests: 0, tokens: 0, borrowed_requests: 0, borrowed_tokens: 0 };
       var borrows = row.policy && row.policy.shared && row.policy.shared.length;
@@ -611,10 +629,9 @@ input[type=range]:disabled { opacity: .5; cursor: not-allowed; }
         '<td>' + (row.policy ? '<span class="badge accent">' + esc(t('routing_scoped')) + '</span>' : '<span class="badge">' + esc(t('routing_all')) + '</span>') + '</td>' +
         '<td>' + (row.policy ? chipList(row.policy.primary, byIndex) : '<span class="muted">-</span>') + '</td>' +
         '<td>' + (row.policy ? chipList(row.policy.shared, byIndex) : '<span class="muted">-</span>') + '</td>' +
-        '<td class="num mono">' + esc(formatCount(u.requests)) + '</td>' +
         '<td class="num"><div class="mono">' + esc(formatCount(u.tokens)) + '</div>' +
-        (borrows ? '<div class="caption muted">' + esc(t('usage_split', { own: formatCount(Math.max(u.tokens - u.borrowed_tokens, 0)), borrowed: formatCount(u.borrowed_tokens) })) + '</div>' : '') + '</td>' +
-        '<td class="actions"><button class="btn sm" data-action="open-routing" data-scope="' + esc(row.scope) + '">' + esc(t('routing')) + '</button></td></tr>';
+        '<div class="caption muted">' + esc(borrows ? t('usage_split', { own: formatCount(Math.max(u.tokens - u.borrowed_tokens, 0)), borrowed: formatCount(u.borrowed_tokens) }) : t(u.requests === 1 ? 'requests_one' : 'requests_count', { n: formatCount(u.requests) })) + '</div></td>' +
+        '<td class="actions"><button class="btn sm" data-action="open-routing" data-scope="' + esc(row.scope) + '" aria-label="' + esc(t('routing')) + '">' + esc(t('edit')) + '</button></td></tr>';
     });
     return html + '</tbody></table></div>';
   }
@@ -702,7 +719,7 @@ input[type=range]:disabled { opacity: .5; cursor: not-allowed; }
     var html = '<div class="form-field"><span class="label">' + esc(label) + (required ? '<span class="req">*</span>' : '') + '</span><div class="ordered">';
     indexes.forEach(function (index, position) {
       var c = byIndex[index];
-      html += '<div class="row' + (c ? '' : ' stale') + '"><span class="name"><span class="mono">' + esc(c ? c.display : index) + '</span>' +
+      html += '<div class="row' + (c ? '' : ' stale') + '"><span class="name" title="' + esc(c ? (c.name || '') + '\n' + index : index) + '">' + (c && c.providerName ? '<span class="chip-provider">' + esc(c.providerName) + '</span> ' : '') + '<span class="mono">' + esc(c ? c.short : index) + '</span>' +
         (c ? '' : ' <span class="badge warn">' + esc(t('unavailable')) + '</span>') + '</span><span class="tools">' +
         (position > 0 ? '<button class="btn sm icon ghost" data-action="move-up" data-list="' + list + '" data-index="' + esc(index) + '" aria-label="' + esc(t('move_up')) + '">↑</button>' : '') +
         '<button class="btn sm icon ghost" data-action="remove" data-list="' + list + '" data-index="' + esc(index) + '" aria-label="' + esc(t('remove')) + '">✕</button></span></div>';
@@ -731,10 +748,9 @@ input[type=range]:disabled { opacity: .5; cursor: not-allowed; }
     } else if (!ui.plugin) {
       html = '<div class="page"><div class="notice error">' + esc(ui.error) + '</div><div><button class="btn" data-action="reload">' + esc(t('reload')) + '</button></div></div>';
     } else {
-      html = '<div class="page"><div class="bar"><div class="segmented" role="tablist">' +
+      html = '<div class="page"><div class="segmented" role="tablist" style="align-self:flex-start">' +
         '<button role="tab" data-action="view" data-view="keys" aria-pressed="' + (ui.view === 'keys') + '">' + esc(t('keys')) + '</button>' +
         '<button role="tab" data-action="view" data-view="connections" aria-pressed="' + (ui.view === 'connections') + '">' + esc(t('connections')) + '</button></div>' +
-        '<button class="btn sm ghost" data-action="reload">' + esc(t('reload')) + '</button></div>' +
         (ui.error ? '<div class="notice error">' + esc(ui.error) + '</div>' : '') +
         (ui.view === 'keys' ? keysView() : connectionsView()) + '</div>' +
         (ui.drawer ? drawerView() : '');

@@ -22,7 +22,7 @@ import (
 const PluginID = "cpa-subscription-sharing"
 
 // Version is stamped by the release build.
-var Version = "0.1.1"
+var Version = "0.1.2"
 
 // Host carries one plugin-to-host callback and returns the host's raw RPC envelope.
 type Host interface {
