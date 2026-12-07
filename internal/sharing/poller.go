@@ -179,7 +179,7 @@ func shareable(entry pluginapi.HostAuthFileEntry) bool {
 	if provider == "" {
 		provider = strings.ToLower(strings.TrimSpace(entry.Type))
 	}
-	return provider == "claude" && !entry.RuntimeOnly
+	return provider == "claude" && !entry.RuntimeOnly && entry.Source != apiKeySource
 }
 
 // pollRound reads every due shared connection, then republishes attributed readings.

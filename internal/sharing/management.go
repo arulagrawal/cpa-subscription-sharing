@@ -120,6 +120,7 @@ type ConnectionView struct {
 	Label          string     `json:"label,omitempty"`
 	Email          string     `json:"email,omitempty"`
 	Provider       string     `json:"provider"`
+	Kind           string     `json:"kind"`
 	Disabled       bool       `json:"disabled"`
 	Unavailable    bool       `json:"unavailable"`
 	CanShare       bool       `json:"can_share"`
@@ -180,12 +181,16 @@ func (p *Plugin) stateView() StateView {
 			Label:          entry.Label,
 			Email:          entry.Email,
 			Provider:       strings.ToLower(firstNonEmpty(entry.Provider, entry.Type)),
+			Kind:           "oauth",
 			Disabled:       entry.Disabled,
 			Unavailable:    entry.Unavailable,
 			CanShare:       shareable(entry),
 			OthersFiveHour: fiveHour,
 			OthersWeekly:   weekly,
 			LastError:      lastErrors[entry.AuthIndex],
+		}
+		if entry.Source == apiKeySource {
+			connection.Kind, connection.Label = "api_key", apiKeyLabel(entry.ID)
 		}
 		if reading, ok := readings[entry.AuthIndex]; ok {
 			connection.Quota = &QuotaView{Reading: reading, Borrowable: reading.Allows(fiveHour, weekly, cfg.maxAge(), now)}
@@ -196,6 +201,21 @@ func (p *Plugin) stateView() StateView {
 		return view.Connections[i].Name < view.Connections[j].Name
 	})
 	return view
+}
+
+// apiKeyLabel names an API-key connection from CPA's credential ID: an
+// OpenAI-compatible provider by its configured name, any other key by a short
+// slice of its digest ("claude:apikey:ea2edd563901" reads "API key ea2edd56").
+func apiKeyLabel(id string) string {
+	parts := strings.Split(id, ":")
+	if len(parts) >= 2 && parts[0] == "openai-compatibility" && parts[1] != "" {
+		return parts[1]
+	}
+	digest := parts[len(parts)-1]
+	if len(digest) > 8 {
+		digest = digest[:8]
+	}
+	return "API key " + digest
 }
 
 func firstNonEmpty(values ...string) string {

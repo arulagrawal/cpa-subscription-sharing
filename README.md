@@ -6,8 +6,8 @@
 
 A key with no policy uses CPA's built-in scheduler. A scoped key has two ordered lists of `auth_index` values:
 
-- **Primary connections** belong to the key and are always eligible.
-- **Shared Claude connections** are eligible only while the latest quota reading passes every check. The reading must be less than 15 minutes old. Both windows must still be open. All percentages must be valid. Traffic from non-owners must be below the connection's limits.
+- **Primary connections** belong to the key and are always eligible. They can be OAuth credentials or API-key connections from CPA's `api-keys` config, such as a Claude API key or an OpenAI-compatible provider.
+- **Shared Claude connections** are Claude OAuth credentials only, because borrowing is gated on a subscription's 5-hour and weekly quota. They are eligible only while the latest quota reading passes every check. The reading must be less than 15 minutes old. Both windows must still be open. All percentages must be valid. Traffic from non-owners must be below the connection's limits.
 
 The plugin picks the first eligible connection that CPA offers as a candidate. If none is eligible, the request fails with `503 scoped_connection_unavailable`. A pinned auth (`pinned_auth_id`) is honoured only when it is eligible.
 

@@ -562,7 +562,9 @@ input[type=range]:disabled { opacity: .5; cursor: not-allowed; }
     var seen = {};
     var list = ui.plugin.connections || [];
     list.forEach(function (c) {
-      c.providerName = PROVIDERS[c.provider] || (c.provider ? c.provider.charAt(0).toUpperCase() + c.provider.slice(1) : '');
+      var provider = PROVIDERS[c.provider] || (c.provider ? c.provider.charAt(0).toUpperCase() + c.provider.slice(1) : '');
+      if (c.kind === 'api_key' && c.provider.indexOf('openai-compatible') === 0) provider = 'OpenAI-compatible';
+      c.providerName = provider;
       c.short = c.label || c.email || (c.name || c.auth_index).replace(/\.json$/i, '');
       var key = c.provider + '|' + c.short;
       seen[key] = (seen[key] || 0) + 1;

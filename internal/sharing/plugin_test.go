@@ -20,6 +20,7 @@ var testNow = time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC)
 type fakeHost struct {
 	mu          sync.Mutex
 	auths       []pluginapi.HostAuthFileEntry
+	apiKeys     []pluginapi.HostAuthModels
 	usageStatus int
 	usageBody   string
 	calls       []string
@@ -33,6 +34,12 @@ func (h *fakeHost) Call(method string, payload []byte) ([]byte, error) {
 	switch method {
 	case "host.auth.list":
 		result = map[string]any{"files": h.auths}
+	case "host.auth.models":
+		credentials := []pluginapi.HostAuthModels{}
+		for _, auth := range h.auths {
+			credentials = append(credentials, pluginapi.HostAuthModels{ID: auth.ID, AuthIndex: auth.AuthIndex, Provider: auth.Provider})
+		}
+		result = pluginapi.HostAuthModelsResponse{Credentials: append(credentials, h.apiKeys...)}
 	case "host.auth.get":
 		var req pluginapi.HostAuthGetRequest
 		_ = json.Unmarshal(payload, &req)
@@ -498,5 +505,30 @@ func TestPricingMatchesLongestModelFamily(t *testing.T) {
 		if got := p.price(model).Input; got != want {
 			t.Errorf("%s input = %v, want %v", model, got, want)
 		}
+	}
+}
+
+func TestAPIKeyConnectionsRouteButNeverShare(t *testing.T) {
+	h := newHarness(t, "")
+	h.host.apiKeys = []pluginapi.HostAuthModels{
+		{ID: "claude:apikey:ea2edd563901", AuthIndex: "ck", Provider: "claude"},
+		{ID: "openai-compatibility:openrouter:d1d6b4340e6e", AuthIndex: "or", Provider: "openai-compatible-openrouter"},
+	}
+	view := h.state()
+	for index, label := range map[string]string{"ck": "API key ea2edd56", "or": "openrouter"} {
+		c := connection(t, view, index)
+		if c.Kind != "api_key" || c.Label != label || c.CanShare {
+			t.Errorf("%s = kind %q label %q can_share %v", index, c.Kind, c.Label, c.CanShare)
+		}
+	}
+	if c := connection(t, view, "own"); c.Kind != "oauth" {
+		t.Errorf("oauth connection kind = %q", c.Kind)
+	}
+	h.setPolicy("sk-team", []string{"or", "ck"}, nil)
+	assertPicked(t, h.pick("sk-team", nil, "id-own", "claude:apikey:ea2edd563901", "openai-compatibility:openrouter:d1d6b4340e6e"), "openai-compatibility:openrouter:d1d6b4340e6e")
+	assertPicked(t, h.pick("sk-team", nil, "id-own", "claude:apikey:ea2edd563901"), "claude:apikey:ea2edd563901")
+	assertRejected(t, h.pick("sk-team", nil, "id-own"))
+	if status, _ := h.manage("POST", managementBase+"/quota/refresh", map[string]string{"auth_index": "ck"}); status != 400 {
+		t.Errorf("quota refresh on an API key = %d, want 400", status)
 	}
 }

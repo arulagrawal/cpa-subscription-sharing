@@ -22,7 +22,7 @@ import (
 const PluginID = "cpa-subscription-sharing"
 
 // Version is stamped by the release build.
-var Version = "0.1.2"
+var Version = "0.1.3"
 
 // Host carries one plugin-to-host callback and returns the host's raw RPC envelope.
 type Host interface {
@@ -334,11 +334,41 @@ func callHost[T any](host Host, method string, payload any) (T, error) {
 	return out, nil
 }
 
+// apiKeySource marks a connection CPA builds from an API key in its config.
+const apiKeySource = "config"
+
+// listAuths returns every connection CPA routes to. host.auth.list carries only
+// credential files, so API-key connections from CPA's config come from
+// host.auth.models, which lists every credential the auth manager holds.
 func (p *Plugin) listAuths() ([]pluginapi.HostAuthFileEntry, error) {
-	resp, err := callHost[struct {
+	files, err := callHost[struct {
 		Files []pluginapi.HostAuthFileEntry `json:"files"`
 	}](p.host, pluginabi.MethodHostAuthList, struct{}{})
-	return resp.Files, err
+	if err != nil {
+		return nil, err
+	}
+	all, err := callHost[pluginapi.HostAuthModelsResponse](p.host, pluginabi.MethodHostAuthModels, pluginapi.HostAuthModelsRequest{})
+	if err != nil {
+		return files.Files, nil
+	}
+	listed := make(map[string]bool, len(files.Files))
+	for _, entry := range files.Files {
+		listed[entry.ID] = true
+	}
+	entries := files.Files
+	for _, credential := range all.Credentials {
+		if listed[credential.ID] || credential.AuthIndex == "" {
+			continue
+		}
+		entries = append(entries, pluginapi.HostAuthFileEntry{
+			ID:        credential.ID,
+			AuthIndex: credential.AuthIndex,
+			Name:      credential.ID,
+			Provider:  credential.Provider,
+			Source:    apiKeySource,
+		})
+	}
+	return entries, nil
 }
 
 func (p *Plugin) logf(level, format string, args ...any) {
