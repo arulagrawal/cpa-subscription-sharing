@@ -214,10 +214,14 @@ func (p *Plugin) getState(pluginapi.ManagementRequest) pluginapi.ManagementRespo
 // update applies a revision-checked change, republishes readings, and returns state.
 func (p *Plugin) update(revision int64, mutate func(*State)) pluginapi.ManagementResponse {
 	if _, err := p.stores.Load().state.Update(revision, mutate); err != nil {
-		if errors.Is(err, ErrRevisionConflict) {
+		switch {
+		case errors.Is(err, ErrRevisionConflict):
 			return jsonError(http.StatusConflict, err.Error())
+		case errors.Is(err, ErrInvalidState):
+			return jsonError(http.StatusBadRequest, err.Error())
+		default:
+			return jsonError(http.StatusInternalServerError, err.Error())
 		}
-		return jsonError(http.StatusBadRequest, err.Error())
 	}
 	p.publish()
 	return p.getState(pluginapi.ManagementRequest{})

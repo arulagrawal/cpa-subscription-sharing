@@ -13,6 +13,9 @@ import (
 // ErrRevisionConflict reports a write based on a stale revision.
 var ErrRevisionConflict = errors.New("routing changed since it was loaded; reload and try again")
 
+// ErrInvalidState wraps a change the routing rules reject.
+var ErrInvalidState = errors.New("invalid routing")
+
 // stateStore is the single writer of state.json. Readers take the published snapshot
 // without locking; writers serialize on mu and compare revisions before replacing it.
 type stateStore struct {
@@ -59,7 +62,7 @@ func (s *stateStore) Update(revision int64, mutate func(*State)) (State, error) 
 	next := cloneState(*current)
 	mutate(&next)
 	if err := next.Validate(); err != nil {
-		return *current, err
+		return *current, fmt.Errorf("%w: %v", ErrInvalidState, err)
 	}
 	next.Revision = current.Revision + 1
 	if err := writeFileAtomic(s.path, next); err != nil {
