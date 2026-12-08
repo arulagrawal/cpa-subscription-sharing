@@ -13,6 +13,8 @@ The plugin picks the first eligible connection that CPA offers as a candidate. I
 
 The default limits for non-owners are 50% of the 5-hour window and 25% of the weekly window. A key owns a connection when the connection is in its primary list. The share used by non-owners is the window's used percentage multiplied by their share of the window's request cost.
 
+A scoped key's `/v1/models` and `/v1/models/{id}` responses list only the models its primary and shared connections serve. Unscoped keys see the full list.
+
 The plugin never stores raw client keys. Policies and usage records use CPA's `caller_scope` digest, `sha256("cli-proxy-api:caller-scope:v1\0" + key)`.
 
 ## Install

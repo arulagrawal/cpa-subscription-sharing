@@ -21,6 +21,7 @@ type fakeHost struct {
 	mu          sync.Mutex
 	auths       []pluginapi.HostAuthFileEntry
 	apiKeys     []pluginapi.HostAuthModels
+	models      map[string][]string
 	usageStatus int
 	usageBody   string
 	calls       []string
@@ -37,7 +38,7 @@ func (h *fakeHost) Call(method string, payload []byte) ([]byte, error) {
 	case "host.auth.models":
 		credentials := []pluginapi.HostAuthModels{}
 		for _, auth := range h.auths {
-			credentials = append(credentials, pluginapi.HostAuthModels{ID: auth.ID, AuthIndex: auth.AuthIndex, Provider: auth.Provider})
+			credentials = append(credentials, pluginapi.HostAuthModels{ID: auth.ID, AuthIndex: auth.AuthIndex, Provider: auth.Provider, Models: h.models[auth.AuthIndex]})
 		}
 		result = pluginapi.HostAuthModelsResponse{Credentials: append(credentials, h.apiKeys...)}
 	case "host.auth.get":
@@ -530,5 +531,42 @@ func TestAPIKeyConnectionsRouteButNeverShare(t *testing.T) {
 	assertRejected(t, h.pick("sk-team", nil, "id-own"))
 	if status, _ := h.manage("POST", managementBase+"/quota/refresh", map[string]string{"auth_index": "ck"}); status != 400 {
 		t.Errorf("quota refresh on an API key = %d, want 400", status)
+	}
+}
+
+func TestModelListShowsOnlyAScopedKeysConnections(t *testing.T) {
+	h := newHarness(t, "")
+	h.host.models = map[string][]string{"own": {"claude-sonnet-5-5"}}
+	h.host.apiKeys = []pluginapi.HostAuthModels{
+		{ID: "openai-compatibility:kedaya:1", AuthIndex: "ke", Provider: "openai-compatible-kedaya", Models: []string{"gpt-6-sol", "codex-auto-review"}},
+		{ID: "openai-compatibility:other:2", AuthIndex: "ot", Provider: "openai-compatible-other", Models: []string{"deepseek-v4"}},
+	}
+	h.setPolicy("sk-team", []string{"ke"}, nil)
+	list := func(key, kind string) string {
+		body := `{"object":"list","data":[{"id":"claude-sonnet-5-5"},{"id":"gpt-6-sol"},{"id":"codex-auto-review"},{"id":"deepseek-v4"}]}`
+		meta := map[string]any{}
+		if key != "" {
+			meta[callerScopeKey] = CallerScope(key)
+		}
+		req, _ := json.Marshal(pluginapi.ResponseInterceptRequest{Kind: kind, Body: []byte(body), Metadata: meta})
+		raw, err := h.plugin.handle("response.intercept_after", req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var env envelope
+		var resp pluginapi.ResponseInterceptResponse
+		if json.Unmarshal(raw, &env) != nil || json.Unmarshal(env.Result, &resp) != nil {
+			t.Fatalf("bad envelope %s", raw)
+		}
+		return string(resp.Body)
+	}
+	if got, want := list("sk-team", pluginapi.ResponseInterceptKindModelList), `{"data":[{"id":"gpt-6-sol"},{"id":"codex-auto-review"}],"object":"list"}`; got != want {
+		t.Errorf("scoped key sees %s, want %s", got, want)
+	}
+	if got := list("sk-free", pluginapi.ResponseInterceptKindModelList); got != "" {
+		t.Errorf("unscoped key list changed: %s", got)
+	}
+	if got := list("sk-team", pluginapi.ResponseInterceptKindExecution); got != "" {
+		t.Errorf("execution response changed: %s", got)
 	}
 }

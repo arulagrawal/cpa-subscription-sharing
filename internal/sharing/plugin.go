@@ -22,7 +22,7 @@ import (
 const PluginID = "cpa-subscription-sharing"
 
 // Version is stamped by the release build.
-var Version = "0.1.4"
+var Version = "0.1.5"
 
 // Host carries one plugin-to-host callback and returns the host's raw RPC envelope.
 type Host interface {
@@ -155,6 +155,7 @@ type capabilities struct {
 	SchedulerAcrossPriorities bool `json:"scheduler_across_priorities"`
 	ManagementAPI             bool `json:"management_api"`
 	UsagePlugin               bool `json:"usage_plugin"`
+	ResponseInterceptor       bool `json:"response_interceptor"`
 }
 
 type registration struct {
@@ -185,7 +186,7 @@ func registrationInfo() registration {
 					Description: "USD per million tokens by model-name substring, overriding the built-in table: {input, output, cache_read, cache_write}."},
 			},
 		},
-		Capabilities: capabilities{Scheduler: true, SchedulerAcrossPriorities: true, ManagementAPI: true, UsagePlugin: true},
+		Capabilities: capabilities{Scheduler: true, SchedulerAcrossPriorities: true, ManagementAPI: true, UsagePlugin: true, ResponseInterceptor: true},
 	}
 }
 
@@ -230,6 +231,12 @@ func (p *Plugin) handle(method string, request []byte) ([]byte, error) {
 			return nil, err
 		}
 		return okEnvelope(struct{}{})
+	case pluginabi.MethodResponseInterceptAfter:
+		resp, err := p.interceptResponse(request)
+		if err != nil {
+			return nil, err
+		}
+		return okEnvelope(resp)
 	case pluginabi.MethodManagementRegister:
 		return okEnvelope(managementRegistration())
 	case pluginabi.MethodManagementHandle:
