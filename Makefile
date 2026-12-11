@@ -2,6 +2,7 @@ PLUGIN_ID := cpa-subscription-sharing
 VERSION   ?= 0.1.5
 GOOS      ?= $(shell go env GOOS)
 GOARCH    ?= $(shell go env GOARCH)
+NODE      ?= node
 EXT       := $(if $(filter darwin,$(GOOS)),dylib,so)
 LIB       := build/$(PLUGIN_ID).$(EXT)
 ARCHIVE   := dist/$(PLUGIN_ID)_$(VERSION)_$(GOOS)_$(GOARCH).zip
@@ -16,11 +17,14 @@ export GOARM64 := v8.0
 export CGO_CFLAGS := -march=armv8-a
 endif
 
-.PHONY: test build package clean
+.PHONY: test web-test build package clean
 
-test:
+test: web-test
 	go vet ./...
 	CGO_ENABLED=1 go test ./...
+
+web-test:
+	$(NODE) --test internal/sharing/web/*.test.mjs
 
 build:
 	mkdir -p build

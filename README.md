@@ -113,7 +113,7 @@ A plugin can't change CPA's access layer or model router. A scoped key on a rout
 ## Build
 
 ```sh
-make test                                   # go vet and go test, including the C ABI test
+make test                                   # page test, go vet, and go test, including the C ABI test
 make package VERSION=0.1.0                  # build/ and dist/<id>_<version>_<os>_<arch>.zip
 make package GOOS=linux GOARCH=arm64 CC=aarch64-linux-gnu-gcc
 ```
