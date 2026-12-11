@@ -120,6 +120,7 @@ type ConnectionView struct {
 	Label          string     `json:"label,omitempty"`
 	Email          string     `json:"email,omitempty"`
 	Provider       string     `json:"provider"`
+	ProviderLabel  string     `json:"provider_label"`
 	Kind           string     `json:"kind"`
 	Disabled       bool       `json:"disabled"`
 	Unavailable    bool       `json:"unavailable"`
@@ -175,12 +176,14 @@ func (p *Plugin) stateView() StateView {
 			continue
 		}
 		fiveHour, weekly := state.OthersLimits(entry.AuthIndex)
+		provider := firstNonEmpty(entry.Provider, entry.Type)
 		connection := ConnectionView{
 			AuthIndex:      entry.AuthIndex,
 			Name:           entry.Name,
 			Label:          entry.Label,
 			Email:          entry.Email,
-			Provider:       strings.ToLower(firstNonEmpty(entry.Provider, entry.Type)),
+			Provider:       strings.ToLower(provider),
+			ProviderLabel:  providerLabel(provider),
 			Kind:           "oauth",
 			Disabled:       entry.Disabled,
 			Unavailable:    entry.Unavailable,

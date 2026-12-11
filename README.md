@@ -68,6 +68,8 @@ Open **Subscription Sharing** in OMC's sidebar, or open `/v0/resource/plugins/cp
 
 Inside OMC, an API-key connection reads as the provider that holds it, the same name OMC's provider list prints. A Claude API key has no name in CPA's config, so without that list the console falls back to the credential digest, such as `API key 535ebe24`.
 
+Every connection carries its provider's name, read from CPA's own provider key. That covers each credential type CPA declares (Claude, Codex, Gemini, Gemini CLI, Gemini Interactions, Vertex, xAI, Meta, OpenAI, OpenAI-compatible, Antigravity, AI Studio, Copilot, Devin, Kimi) and any provider a plugin registers, which reads in title case (`some-plugin` becomes `Some Plugin`). `make test` reads the declared provider keys out of CPA's source, so a credential type added upstream fails the build instead of reaching the console unnamed.
+
 The browser computes `caller_scope` hashes locally. Raw keys never reach the plugin's API.
 
 ## Management API

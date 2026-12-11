@@ -26,18 +26,20 @@ function connection(fields) {
   }, fields);
 }
 
-function state(primary) {
+const CONNECTIONS = [
+  connection({ auth_index: CLAUDE_ONE, name: 'claude:apikey:535ebe24771f', label: 'API key 535ebe24', provider: 'claude', provider_label: 'Claude', kind: 'api_key' }),
+  connection({ auth_index: CLAUDE_TWO, name: 'claude:apikey:fd44851c2033', label: 'API key fd44851c', provider: 'claude', provider_label: 'Claude', kind: 'api_key' }),
+  connection({ auth_index: COMPAT, name: 'openai-compatibility:kedaya:148acba0807f', label: 'kedaya', provider: 'openai-compatible-kedaya', provider_label: 'OpenAI-compatible', kind: 'api_key' }),
+  connection({ auth_index: 'f00dbabe12345678', name: 'arulagrawal@gmail.com.json', label: 'arulagrawal@gmail.com', email: 'arulagrawal@gmail.com', provider: 'antigravity', provider_label: 'Antigravity', kind: 'oauth', can_share: true }),
+];
+
+function state(primary, connections = CONNECTIONS) {
   return {
     revision: 7,
     fail_closed_empty_caller_scope: true,
     quota_max_age_minutes: 15,
     keys: { [scope]: { label: 'sk-arul-••••••••e-pi', primary: primary, shared: [] } },
-    connections: [
-      connection({ auth_index: CLAUDE_ONE, name: 'claude:apikey:535ebe24771f', label: 'API key 535ebe24', provider: 'claude', kind: 'api_key' }),
-      connection({ auth_index: CLAUDE_TWO, name: 'claude:apikey:fd44851c2033', label: 'API key fd44851c', provider: 'claude', kind: 'api_key' }),
-      connection({ auth_index: COMPAT, name: 'openai-compatibility:kedaya:148acba0807f', label: 'kedaya', provider: 'openai-compatible-kedaya', kind: 'api_key' }),
-      connection({ auth_index: 'f00dbabe12345678', name: 'arulagrawal@gmail.com.json', label: 'arulagrawal@gmail.com', email: 'arulagrawal@gmail.com', provider: 'antigravity', kind: 'oauth', can_share: true }),
-    ],
+    connections: connections,
     usage: {},
     usage_window_hours: 168,
   };
@@ -75,9 +77,9 @@ const CLIENT_KEYS = '/v8/management/config/access/api-keys';
 const OMC_KEYS = '/management/api-keys';
 const OMC_PROVIDERS = '/management/providers';
 
-function routes(providers, primary = [CLAUDE_ONE, CLAUDE_TWO]) {
+function routes(providers, primary = [CLAUDE_ONE, CLAUDE_TWO], connections = CONNECTIONS) {
   return {
-    [PLUGIN_STATE]: state(primary),
+    [PLUGIN_STATE]: state(primary, connections),
     [CLIENT_KEYS]: { 'api-keys': [CLIENT_KEY] },
     [OMC_KEYS]: { keys: [] },
     [OMC_PROVIDERS]: providers,
@@ -182,4 +184,31 @@ test('falls back to the digest label when two providers claim one connection', a
   ] }, [CLAUDE_ONE]));
 
   assert.match(rendered, /<span class="chip-text">API key 535ebe24<\/span>/);
+});
+
+test('badges every credential provider CPA can report', async () => {
+  const families = [
+    ['claude', 'Claude'], ['codex', 'Codex'], ['gemini', 'Gemini'], ['gemini-cli', 'Gemini CLI'],
+    ['gemini-interactions', 'Gemini Interactions'], ['interactions', 'Interactions'], ['vertex', 'Vertex'],
+    ['xai', 'xAI'], ['meta', 'Meta'], ['openai', 'OpenAI'], ['openai-response', 'OpenAI Responses'],
+    ['antigravity', 'Antigravity'], ['aistudio', 'AI Studio'], ['copilot', 'Copilot'], ['devin', 'Devin'],
+    ['kimi', 'Kimi'],
+  ];
+  const connections = families.map(([provider, label], index) => connection({
+    auth_index: 'index' + index, name: provider + ':apikey:' + index, label: 'API key ' + index,
+    provider: provider, provider_label: label, kind: 'api_key',
+  }));
+  const rendered = await mount(routes(undefined, connections.map((c) => c.auth_index), connections));
+
+  families.forEach(([, label]) => assert.match(rendered, new RegExp('<span class="chip-provider">' + label + '</span>')));
+});
+
+test('badges a provider a plugin registers under the plugin\'s own casing', async () => {
+  const connections = [connection({
+    auth_index: 'plugin', name: 'plugin:apikey:1', label: 'API key 1',
+    provider: 'openrouter', provider_label: 'OpenRouter', kind: 'api_key',
+  })];
+  const rendered = await mount(routes(undefined, ['plugin'], connections));
+
+  assert.match(rendered, /<span class="chip-provider">OpenRouter<\/span>/);
 });

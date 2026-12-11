@@ -587,17 +587,16 @@ input[type=range]:disabled { opacity: .5; cursor: not-allowed; }
 
   // Model -----------------------------------------------------------------------------
 
-  var PROVIDERS = { claude: 'Claude', codex: 'Codex', antigravity: 'Antigravity', gemini: 'Gemini', 'gemini-cli': 'Gemini CLI', vertex: 'Vertex', qwen: 'Qwen', iflow: 'iFlow', kimi: 'Kimi', copilot: 'Copilot', xai: 'xAI', openai: 'OpenAI' };
-
   // A connection reads as OMC shows it: its provider and account, not its file name.
-  // Two connections with the same provider and account keep their auth index apart.
+  // The provider's label comes from the plugin, which names every credential type CPA
+  // and its plugins report. Two connections with the same provider and account keep
+  // their auth index apart.
   function connectionsByIndex() {
     var map = {};
     var seen = {};
     var list = ui.plugin.connections || [];
     list.forEach(function (c) {
-      var provider = PROVIDERS[c.provider] || (c.provider ? c.provider.charAt(0).toUpperCase() + c.provider.slice(1) : '');
-      if (c.kind === 'api_key' && c.provider.indexOf('openai-compatible') === 0) provider = 'OpenAI-compatible';
+      var provider = c.provider_label || c.provider || '';
       var named = c.kind === 'api_key' ? (ui.providerNames[c.auth_index] || '') : '';
       // The provider badge earns its space only when the name does not already
       // say the provider: "Claude (kedaya)" does not need to read "(Claude)".
