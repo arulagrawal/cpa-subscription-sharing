@@ -66,6 +66,8 @@ Open **Subscription Sharing** in OMC's sidebar, or open `/v0/resource/plugins/cp
 - **Client keys** lists every key in CPA's `access.api-keys`, masked. Select **Connection routing** on a key to choose **All connections** or **Selected connections** and to order its primary and shared connections.
 - **Shared connections** shows each Claude connection's 5-hour and weekly quota, the share used by non-owners, and the reset times. Use the sliders to change the limits. Select **Refresh quota** to read the quota now.
 
+Inside OMC, an API-key connection reads as the provider that holds it, the same name OMC's provider list prints. A Claude API key has no name in CPA's config, so without that list the console falls back to the credential digest, such as `API key 535ebe24`.
+
 The browser computes `caller_scope` hashes locally. Raw keys never reach the plugin's API.
 
 ## Management API

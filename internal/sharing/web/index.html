@@ -254,7 +254,7 @@ input[type=range]:disabled { opacity: .5; cursor: not-allowed; }
   var app = document.getElementById('app');
   var ui = {
     lang: 'en', view: 'keys', managementKey: '', loading: true, error: '', keysError: false,
-    clientKeys: [], plugin: null, drawer: null, drafts: {}, busy: {}, toast: null
+    clientKeys: [], providerNames: {}, plugin: null, drawer: null, drafts: {}, busy: {}, toast: null
   };
 
   // Host presentation -----------------------------------------------------------------
@@ -395,6 +395,36 @@ input[type=range]:disabled { opacity: .5; cursor: not-allowed; }
       .then(function (data) { return Array.isArray(data && data.keys) ? data.keys : []; }, function () { return []; });
   }
 
+  // A Claude API key carries no name in CPA's config: its credential ID is
+  // "claude:apikey:<digest>". OMC names the provider that holds the key, and its
+  // name is the one every other OMC surface prints, so connections borrow it.
+  function loadOMCProviders() {
+    var base = omcAPIBase(new URL(document.URL).pathname);
+    if (!base) return Promise.resolve({});
+    return fetch(base + '/management/providers', { credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' } })
+      .then(function (resp) { return resp.ok ? resp.json() : { providers: [] }; })
+      .then(function (data) { return attachProviderNames(data && data.providers); }, function () { return {}; });
+  }
+
+  // OMC numbers a multi-key provider's keys ("Name #1") and drops an index that
+  // two providers both claim, so its own pages never show a guessed name.
+  function attachProviderNames(providers) {
+    var names = {};
+    var claimed = {};
+    (Array.isArray(providers) ? providers : []).forEach(function (p) {
+      var name = String(p && p.name || '').trim();
+      var indexes = (p && Array.isArray(p.auth_indexes) && p.auth_indexes.length ? p.auth_indexes : [p && p.auth_index]).filter(Boolean);
+      if (!name) return;
+      indexes.forEach(function (index, position) {
+        if (claimed[index]) { names[index] = ''; return; }
+        names[index] = indexes.length > 1 ? name + ' #' + (position + 1) : name;
+        claimed[index] = true;
+      });
+    });
+    Object.keys(names).forEach(function (index) { if (!names[index]) delete names[index]; });
+    return names;
+  }
+
   // Credentials -----------------------------------------------------------------------
 
   function readStoredKey() {
@@ -513,10 +543,12 @@ input[type=range]:disabled { opacity: .5; cursor: not-allowed; }
         if (err.status === 401) throw err;
         ui.keysError = true;
         return [];
-      })
+      }),
+      loadOMCProviders()
     ]).then(function (results) {
       ui.plugin = results[0];
       ui.clientKeys = results[1];
+      ui.providerNames = results[2];
       ui.error = '';
     }, function (err) {
       if (err.status === 401) {
@@ -566,8 +598,12 @@ input[type=range]:disabled { opacity: .5; cursor: not-allowed; }
     list.forEach(function (c) {
       var provider = PROVIDERS[c.provider] || (c.provider ? c.provider.charAt(0).toUpperCase() + c.provider.slice(1) : '');
       if (c.kind === 'api_key' && c.provider.indexOf('openai-compatible') === 0) provider = 'OpenAI-compatible';
+      var named = c.kind === 'api_key' ? (ui.providerNames[c.auth_index] || '') : '';
+      // The provider badge earns its space only when the name does not already
+      // say the provider: "Claude (kedaya)" does not need to read "(Claude)".
+      if (named && provider && named.toLowerCase().indexOf(provider.toLowerCase()) >= 0) provider = '';
       c.providerName = provider;
-      c.short = c.label || c.email || (c.name || c.auth_index).replace(/\.json$/i, '');
+      c.short = named || c.label || c.email || (c.name || c.auth_index).replace(/\.json$/i, '');
       var key = c.provider + '|' + c.short;
       seen[key] = (seen[key] || 0) + 1;
     });
