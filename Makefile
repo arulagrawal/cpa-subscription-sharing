@@ -1,5 +1,5 @@
 PLUGIN_ID := cpa-subscription-sharing
-VERSION   ?= 0.1.6
+VERSION   ?= 0.1.7
 GOOS      ?= $(shell go env GOOS)
 GOARCH    ?= $(shell go env GOARCH)
 NODE      ?= node
