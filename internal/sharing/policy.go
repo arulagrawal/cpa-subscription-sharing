@@ -24,8 +24,7 @@ const (
 	DefaultOthersWeekly   = 25
 )
 
-// KeyPolicy restricts one client key to its own connections first and the shared
-// connections it may borrow after them, in order.
+// KeyPolicy defines ownership and borrowing permissions, not routing priority.
 type KeyPolicy struct {
 	Label   string   `json:"label,omitempty"`
 	Primary []string `json:"primary"`

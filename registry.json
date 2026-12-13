@@ -4,9 +4,9 @@
     {
       "id": "cpa-subscription-sharing",
       "name": "Subscription Sharing",
-      "description": "Routes each client key to its own connections first and lets keys borrow shared Claude subscriptions only while the owners keep their reserved quota.",
+      "description": "Restricts each key to its allowed connections and enforces shared Claude quota limits. CPA chooses the route.",
       "author": "Arul Agrawal",
-      "version": "0.1.7",
+      "version": "0.2.0",
       "repository": "https://github.com/arulagrawal/cpa-subscription-sharing",
       "logo": "https://raw.githubusercontent.com/arulagrawal/cpa-subscription-sharing/main/assets/logo.png",
       "homepage": "https://github.com/arulagrawal/cpa-subscription-sharing",

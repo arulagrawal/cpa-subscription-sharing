@@ -147,7 +147,7 @@ func TestLibraryAcrossCABI(t *testing.T) {
 		Capabilities  map[string]bool `json:"capabilities"`
 	}
 	_ = json.Unmarshal(d.call("plugin.register", map[string]any{"config_yaml": []byte("data_dir: " + dataDir + "\n"), "schema_version": 11}), &reg)
-	if reg.SchemaVersion != 6 || reg.Metadata["Name"] != "Subscription Sharing" ||
+	if reg.SchemaVersion < 11 || reg.Metadata["Name"] != "Subscription Sharing" ||
 		!reg.Capabilities["scheduler"] || !reg.Capabilities["scheduler_across_priorities"] || !reg.Capabilities["management_api"] || !reg.Capabilities["usage_plugin"] {
 		t.Fatalf("registration = %+v", reg)
 	}
@@ -177,10 +177,10 @@ func TestLibraryAcrossCABI(t *testing.T) {
 		"Detail": map[string]int64{"InputTokens": 100, "OutputTokens": 50, "TotalTokens": 150},
 	})
 
-	if resp := d.pick("sk-team", "id-own", "id-lend"); resp.AuthID != "id-own" || !resp.Handled {
-		t.Fatalf("primary pick = %+v", resp)
+	if resp := d.pick("sk-team", "id-own", "id-lend", "other"); resp.Handled || resp.AuthID != "" || len(resp.ExcludeCandidates) != 1 || resp.ExcludeCandidates[0] != "other" {
+		t.Fatalf("filtered pool = %+v", resp)
 	}
-	if resp := d.pick("sk-team", "id-lend"); resp.AuthID != "id-lend" || resp.Reject {
+	if resp := d.pick("sk-team", "id-lend"); resp.Handled || resp.Reject || len(resp.ExcludeCandidates) != 0 {
 		t.Fatalf("shared pick = %+v", resp)
 	}
 	if resp := d.pick(""); !resp.Reject || resp.RejectHTTPStatus != 503 || resp.RejectCode != "scoped_connection_unavailable" {

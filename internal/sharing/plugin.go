@@ -22,7 +22,7 @@ import (
 const PluginID = "cpa-subscription-sharing"
 
 // Version is stamped by the release build.
-var Version = "0.1.7"
+var Version = "0.2.0"
 
 // Host carries one plugin-to-host callback and returns the host's raw RPC envelope.
 type Host interface {
@@ -166,7 +166,9 @@ type registration struct {
 
 func registrationInfo() registration {
 	return registration{
-		SchemaVersion: pluginabi.SchemaVersionRawManagementResponse,
+		// Schema 11 is the first schema introduced after ExcludeCandidates.
+		// Earlier hosts could silently ignore the policy on an unhandled pick.
+		SchemaVersion: pluginabi.SchemaVersionSchedulerPickCancel,
 		Metadata: pluginapi.Metadata{
 			Name:             "Subscription Sharing",
 			Version:          Version,

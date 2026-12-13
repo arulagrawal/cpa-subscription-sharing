@@ -1,15 +1,17 @@
 # Subscription Sharing for CLIProxyAPI
 
-`cpa-subscription-sharing` is a native CLIProxyAPI v8 plugin. It sends each client key to its own upstream connections first. A key can borrow shared Claude connections only while the keys that don't own a connection stay under that connection's limits. It runs on stock CLIProxyAPI v8 and stock Oh My CPA. It needs no forks.
+`cpa-subscription-sharing` restricts which connections each client key can use. CLIProxyAPI (CPA) chooses among them using the routing settings you configure in Oh My CPA (OMC).
 
 ## How routing works
 
-A key with no policy uses CPA's built-in scheduler. A scoped key has two ordered lists of `auth_index` values:
+The plugin leaves keys without a policy alone. A scoped key has two sets of `auth_index` values:
 
 - **Primary connections** belong to the key and are always eligible. They can be OAuth credentials or API-key connections from CPA's `api-keys` config, such as a Claude API key or an OpenAI-compatible provider.
 - **Shared Claude connections** are Claude OAuth credentials only, because borrowing is gated on a subscription's 5-hour and weekly quota. They are eligible only while the latest quota reading passes every check. The reading must be less than 15 minutes old. Both windows must still be open. All percentages must be valid. Traffic from non-owners must be below the connection's limits.
 
-The plugin picks the first eligible connection that CPA offers as a candidate. If none is eligible, the request fails with `503 scoped_connection_unavailable`. A pinned auth (`pinned_auth_id`) is honoured only when it is eligible.
+The plugin excludes unauthorized candidates across all tiers. CPA applies its priorities, selection strategy, and session affinity to the remaining candidates. A pinned connection (`pinned_auth_id`) must also be eligible. If the plugin receives no eligible candidates, it returns `503 scoped_connection_unavailable`.
+
+**Upgrading from 0.1.x:** Existing policies still work, but list order no longer matters. Primary means ownership, not preference. An eligible shared connection can win ahead of a primary. To prefer a connection, give it higher priority in OMC. That priority applies across keys.
 
 The default limits for non-owners are 50% of the 5-hour window and 25% of the weekly window. A key owns a connection when the connection is in its primary list. The share used by non-owners is the window's used percentage multiplied by their share of the window's request cost.
 
@@ -18,6 +20,8 @@ A scoped key's `/v1/models` and `/v1/models/{id}` responses list only the models
 The plugin never stores raw client keys. Policies and usage records use CPA's `caller_scope` digest, `sha256("cli-proxy-api:caller-scope:v1\0" + key)`.
 
 ## Install
+
+Version 0.2.0 requires CPA v8.1.8 or later (plugin schema 11). Older hosts can ignore scheduler exclusions. Upgrade CPA first and confirm the plugin loaded before serving scoped traffic. Use v8.1.12 or later for HTTP 503 on policy rejection. Earlier supported versions return HTTP 500 for the same rejection.
 
 ### From the plugin store
 
@@ -63,7 +67,7 @@ The plugin keeps the routing table and per-connection limits in `data_dir/state.
 
 Open **Subscription Sharing** in OMC's sidebar, or open `/v0/resource/plugins/cpa-subscription-sharing/console` directly. Inside OMC or the CPA management center, the page signs in with the management key the host already holds. Opened directly, it asks for the key.
 
-- **Client keys** lists every key in CPA's `access.api-keys`, masked. Select **Connection routing** on a key to choose **All connections** or **Selected connections** and to order its primary and shared connections.
+- **Client keys** lists every key in CPA's `access.api-keys`, masked. Select **Connection routing** on a key to choose **All connections** or **Selected connections** and to select its primary and shared connections.
 - **Shared connections** shows each Claude connection's 5-hour and weekly quota, the share used by non-owners, and the reset times. Use the sliders to change the limits. Select **Refresh quota** to read the quota now.
 
 Inside OMC, an API-key connection reads as the provider that holds it, the same name OMC's provider list prints. A Claude API key has no name in CPA's config, so without that list the console falls back to the credential digest, such as `API key 535ebe24`.
@@ -112,7 +116,7 @@ handle /muse-code/* {
 
 ## Limits compared with the forks
 
-A plugin can't change CPA's access layer or model router. A scoped key on a route that CPA starts without `caller_scope` gets `503`, not the fork's `403`. Model-router plugins still run for scoped keys. The scheduler then applies the key's policy to the credentials the router left.
+A plugin can't change CPA's access layer or model router. A scoped key on a route that CPA starts without `caller_scope` gets `503`, not the fork's `403`. Model-router plugins still run for scoped keys. The plugin filters the credentials the router left. If you use multiple scheduler plugins, put Subscription Sharing first. A scheduler that makes a selection before this plugin runs bypasses its policy. CPA also bypasses scheduler plugins for internal Antigravity prompt-cache keepalives.
 
 ## Build
 
@@ -121,5 +125,7 @@ make test                                   # page test, go vet, and go test, in
 make package VERSION=0.1.0                  # build/ and dist/<id>_<version>_<os>_<arch>.zip
 make package GOOS=linux GOARCH=arm64 CC=aarch64-linux-gnu-gcc
 ```
+
+To test routing against a stock CPA binary, run `make build` and `python3 internal/abitest/routing.py /path/to/cli-proxy-api`. The test uses temporary configuration and local mock upstreams.
 
 Builds target baseline CPUs: `GOAMD64=v1 -march=x86-64` and `GOARM64=v8.0 -march=armv8-a`. Pushing a `v*` tag runs `.github/workflows/release.yml`. The workflow builds Linux and macOS artifacts for amd64 and arm64 and publishes them with `checksums.txt`.

@@ -208,7 +208,7 @@ input[type=range]:disabled { opacity: .5; cursor: not-allowed; }
       routing: 'Connection routing', routing_mode: 'Routing mode', routing_all: 'All connections', routing_scoped: 'Selected connections',
       routing_primary: 'Primary connections', routing_shared: 'Shared Claude connections', add_connection: 'Add a connection',
       usage_split: '{own} own, {borrowed} borrowed', removed_key: 'Removed key', unavailable: 'Unavailable',
-      cancel: 'Cancel', save: 'Save', move_up: 'Move up', remove: 'Remove', refresh: 'Refresh quota',
+      cancel: 'Cancel', save: 'Save', routing_note: 'OMC sets priority and rotation for all eligible connections, including shared ones.', remove: 'Remove', refresh: 'Refresh quota',
       five_hour: '5-hour', weekly: 'Weekly', remaining: 'Remaining', others_used: 'Others used', resets: 'Resets',
       sharing_five_hour: 'Others, 5-hour window', sharing_weekly: 'Others, weekly window',
       no_reading: 'No reading yet', closed: 'Closed to borrowers', not_started: 'Not started',
@@ -224,7 +224,7 @@ input[type=range]:disabled { opacity: .5; cursor: not-allowed; }
       routing: '连接路由', routing_mode: '路由模式', routing_all: '全部连接', routing_scoped: '指定连接',
       routing_primary: '主用连接', routing_shared: '共享 Claude 连接', add_connection: '添加连接',
       usage_split: '自有 {own}，借用 {borrowed}', removed_key: '已移除的密钥', unavailable: '不可用',
-      cancel: '取消', save: '保存', move_up: '上移', remove: '移除', refresh: '刷新额度',
+      cancel: '取消', save: '保存', routing_note: 'OMC 决定所有可用连接（包括共享连接）的优先级和轮询顺序。', remove: '移除', refresh: '刷新额度',
       five_hour: '5 小时', weekly: '每周', remaining: '剩余', others_used: '其他密钥已用', resets: '重置',
       sharing_five_hour: '其他密钥，5 小时窗口', sharing_weekly: '其他密钥，每周窗口',
       no_reading: '暂无读数', closed: '已停止外借', not_started: '未开始',
@@ -240,7 +240,7 @@ input[type=range]:disabled { opacity: .5; cursor: not-allowed; }
       routing: '連線路由', routing_mode: '路由模式', routing_all: '全部連線', routing_scoped: '指定連線',
       routing_primary: '主要連線', routing_shared: '共享 Claude 連線', add_connection: '新增連線',
       usage_split: '自有 {own}，借用 {borrowed}', removed_key: '已移除的金鑰', unavailable: '無法使用',
-      cancel: '取消', save: '儲存', move_up: '上移', remove: '移除', refresh: '重新整理額度',
+      cancel: '取消', save: '儲存', routing_note: 'OMC 決定所有可用連線（包括共享連線）的優先順序和輪詢順序。', remove: '移除', refresh: '重新整理額度',
       five_hour: '5 小時', weekly: '每週', remaining: '剩餘', others_used: '其他金鑰已用', resets: '重設',
       sharing_five_hour: '其他金鑰，5 小時視窗', sharing_weekly: '其他金鑰，每週視窗',
       no_reading: '尚無讀數', closed: '已停止外借', not_started: '未開始',
@@ -745,8 +745,9 @@ input[type=range]:disabled { opacity: .5; cursor: not-allowed; }
       '<button data-action="mode" data-mode="all" aria-pressed="' + !d.scoped + '">' + esc(t('routing_all')) + '</button>' +
       '<button data-action="mode" data-mode="scoped" aria-pressed="' + d.scoped + '">' + esc(t('routing_scoped')) + '</button></div></div>';
     if (d.scoped) {
-      html += orderedField('primary', t('routing_primary'), true, d.primary, primaryOptions, byIndex);
-      html += orderedField('shared', t('routing_shared'), false, d.shared, sharedOptions, byIndex);
+      html += '<div class="muted">' + esc(t('routing_note')) + '</div>';
+      html += connectionField('primary', t('routing_primary'), true, d.primary, primaryOptions, byIndex);
+      html += connectionField('shared', t('routing_shared'), false, d.shared, sharedOptions, byIndex);
     }
     var invalid = d.scoped && !d.primary.length;
     html += '</div><footer><button class="btn" data-action="close-drawer"' + (d.saving ? ' disabled' : '') + '>' + esc(t('cancel')) + '</button>' +
@@ -754,13 +755,12 @@ input[type=range]:disabled { opacity: .5; cursor: not-allowed; }
     return html;
   }
 
-  function orderedField(list, label, required, indexes, options, byIndex) {
+  function connectionField(list, label, required, indexes, options, byIndex) {
     var html = '<div class="form-field"><span class="label">' + esc(label) + (required ? '<span class="req">*</span>' : '') + '</span><div class="ordered">';
-    indexes.forEach(function (index, position) {
+    indexes.forEach(function (index) {
       var c = byIndex[index];
       html += '<div class="row' + (c ? '' : ' stale') + '"><span class="name" title="' + esc(c ? (c.name || '') + '\n' + index : index) + '">' + (c && c.providerName ? '<span class="chip-provider">' + esc(c.providerName) + '</span> ' : '') + '<span class="mono">' + esc(c ? c.short : index) + '</span>' +
         (c ? '' : ' <span class="badge warn">' + esc(t('unavailable')) + '</span>') + '</span><span class="tools">' +
-        (position > 0 ? '<button class="btn sm icon ghost" data-action="move-up" data-list="' + list + '" data-index="' + esc(index) + '" aria-label="' + esc(t('move_up')) + '">↑</button>' : '') +
         '<button class="btn sm icon ghost" data-action="remove" data-list="' + list + '" data-index="' + esc(index) + '" aria-label="' + esc(t('remove')) + '">✕</button></span></div>';
     });
     if (options.length) {
@@ -851,13 +851,6 @@ input[type=range]:disabled { opacity: .5; cursor: not-allowed; }
       case 'close-drawer': if (!d || !d.saving) { ui.drawer = null; render(); } break;
       case 'mode': d.scoped = target.getAttribute('data-mode') === 'scoped'; render(); break;
       case 'remove': d[target.getAttribute('data-list')] = d[target.getAttribute('data-list')].filter(function (i) { return i !== index; }); render(); break;
-      case 'move-up':
-        var list = d[target.getAttribute('data-list')];
-        var at = list.indexOf(index);
-        list.splice(at, 1);
-        list.splice(at - 1, 0, index);
-        render();
-        break;
       case 'save-routing': saveRouting(); break;
       case 'refresh': withBusy(index, 'refresh', mutate('POST', PLUGIN + '/quota/refresh', { auth_index: index })); break;
       case 'save-limits':

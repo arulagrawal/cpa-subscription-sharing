@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -196,10 +197,10 @@ func (h *harness) observe(index string, fiveUsed, weekUsed float64, fiveReset, w
 	}
 }
 
-func assertPicked(t *testing.T, resp pluginapi.SchedulerPickResponse, id string) {
+func assertDelegated(t *testing.T, resp pluginapi.SchedulerPickResponse, excluded ...string) {
 	t.Helper()
-	if !resp.Handled || resp.Reject || resp.AuthID != id {
-		t.Fatalf("pick = %+v, want %s", resp, id)
+	if resp.Handled || resp.Reject || resp.AuthID != "" || resp.DelegateBuiltin != "" || !slices.Equal(resp.ExcludeCandidates, excluded) {
+		t.Fatalf("pick = %+v, want host selection excluding %v", resp, excluded)
 	}
 }
 
@@ -224,28 +225,65 @@ func TestUnscopedKeysUseBuiltinScheduler(t *testing.T) {
 		t.Fatalf("no policies: %+v", resp)
 	}
 	h.setPolicy("sk-team", []string{"own"}, nil)
-	if resp := h.pick("sk-free", nil, "id-own"); resp.Handled {
-		t.Fatalf("unscoped key: %+v", resp)
-	}
+	assertDelegated(t, h.pick("sk-free", nil, "id-own", "id-lend"))
 }
 
-func TestPrimaryConnectionsInOrder(t *testing.T) {
+func TestPrimaryConnectionsUseHostRouting(t *testing.T) {
 	h := newHarness(t, "")
 	h.setPolicy("sk-team", []string{"own2", "own"}, nil)
-	assertPicked(t, h.pick("sk-team", nil, "id-own", "id-own2", "id-lend"), "id-own2")
-	assertPicked(t, h.pick("sk-team", nil, "id-own", "id-lend"), "id-own")
+	assertDelegated(t, h.pick("sk-team", nil, "id-own", "id-own2", "id-lend"), "id-lend")
+	assertDelegated(t, h.pick("sk-team", nil, "id-own", "id-lend"), "id-lend")
+	assertRejected(t, h.pick("sk-team", nil))
 	assertRejected(t, h.pick("sk-team", nil, "id-lend"))
 }
 
-func TestSharedConnectionFallback(t *testing.T) {
+func TestFilterAcrossProviders(t *testing.T) {
+	h := newHarness(t, "")
+	h.setPolicy("sk-team", []string{"own", "own2"}, nil)
+	for _, provider := range append(cpaProviderKeys(t), "openai-compatible-deepseek", "custom-provider") {
+		t.Run(provider, func(t *testing.T) {
+			for _, mixed := range []bool{false, true} {
+				req := pluginapi.SchedulerPickRequest{
+					Provider: provider, Providers: []string{provider}, Model: "test", Stream: mixed,
+					Options: pluginapi.SchedulerOptions{Metadata: map[string]any{"caller_scope": CallerScope("sk-team")}},
+					Candidates: []pluginapi.SchedulerAuthCandidate{
+						{Provider: provider, ID: "id-lend", Priority: 20},
+						{Provider: provider, ID: "id-own", Priority: -1},
+						{Provider: provider, ID: "id-own2", Priority: 10},
+					},
+				}
+				if mixed {
+					req.Provider = "mixed"
+					req.Providers = append(req.Providers, "other")
+					req.Candidates[2].Provider = "other"
+				}
+				var resp pluginapi.SchedulerPickResponse
+				if err := json.Unmarshal(h.call("scheduler.pick", req), &resp); err != nil {
+					t.Fatal(err)
+				}
+				assertDelegated(t, resp, "id-lend")
+			}
+		})
+	}
+}
+
+func TestUnrepresentableExclusionsFailClosed(t *testing.T) {
+	h := newHarness(t, "")
+	h.setPolicy("sk-team", []string{"own"}, nil)
+	for _, id := range []string{"", " ", " id-lend", "id-own "} {
+		assertRejected(t, h.pick("sk-team", nil, "id-own", id))
+	}
+}
+
+func TestSharedConnectionJoinsPrimaryPool(t *testing.T) {
 	h := newHarness(t, "")
 	h.setPolicy("sk-team", []string{"own"}, []string{"lend"})
 	h.setPolicy("sk-lender", []string{"lend"}, nil)
 	assertRejected(t, h.pick("sk-team", nil, "id-lend"))
 
 	h.observe("lend", 20, 10, h.now.Add(time.Hour), h.now.Add(48*time.Hour))
-	assertPicked(t, h.pick("sk-team", nil, "id-own", "id-lend"), "id-own")
-	assertPicked(t, h.pick("sk-team", nil, "id-lend"), "id-lend")
+	assertDelegated(t, h.pick("sk-team", nil, "id-own", "id-lend"))
+	assertDelegated(t, h.pick("sk-team", nil, "id-lend"))
 }
 
 func TestSharedConnectionFailsClosed(t *testing.T) {
@@ -274,10 +312,11 @@ func TestSharedConnectionFailsClosed(t *testing.T) {
 				FiveHourResetAt: h.now.Add(time.Hour).UnixMilli(), WeeklyResetAt: h.now.Add(48 * time.Hour).UnixMilli(),
 			}, OthersFiveHourUsed: 10, OthersWeeklyUsed: 5}
 			h.plugin.quota.readings.Store(&map[string]Reading{"lend": reading})
-			assertPicked(t, h.pick("sk-team", nil, "id-lend"), "id-lend")
+			assertDelegated(t, h.pick("sk-team", nil, "id-lend"))
 
 			tc.mutate(&reading, h.now)
 			h.plugin.quota.readings.Store(&map[string]Reading{"lend": reading})
+			assertDelegated(t, h.pick("sk-team", nil, "id-own", "id-lend"), "id-lend")
 			assertRejected(t, h.pick("sk-team", nil, "id-lend"))
 		})
 	}
@@ -290,7 +329,7 @@ func TestUnstartedFullWindowAllowsBorrowing(t *testing.T) {
 	if status, body := h.manage("POST", managementBase+"/quota/refresh", map[string]string{"auth_index": "lend"}); status != 200 {
 		t.Fatalf("refresh = %d %s", status, body)
 	}
-	assertPicked(t, h.pick("sk-team", nil, "id-lend"), "id-lend")
+	assertDelegated(t, h.pick("sk-team", nil, "id-lend"))
 }
 
 func TestPerConnectionLimits(t *testing.T) {
@@ -300,7 +339,7 @@ func TestPerConnectionLimits(t *testing.T) {
 	h.usage("sk-team", "lend", "claude-sonnet-4-5", h.now.Add(-time.Minute), 1000, 1000)
 	h.observe("lend", 40, 20, h.now.Add(time.Hour), h.now.Add(48*time.Hour))
 	// Others used 40% of the five-hour window and 20% of the week: under 50/25.
-	assertPicked(t, h.pick("sk-team", nil, "id-lend"), "id-lend")
+	assertDelegated(t, h.pick("sk-team", nil, "id-lend"))
 
 	status, body := h.manage("PUT", managementBase+"/connections/sharing", map[string]any{
 		"revision": h.state().Revision, "auth_index": "lend", "others_five_hour": 40, "others_weekly": 25,
@@ -328,7 +367,7 @@ func TestEmptyCallerScope(t *testing.T) {
 func TestPinnedAuth(t *testing.T) {
 	h := newHarness(t, "")
 	h.setPolicy("sk-team", []string{"own", "own2"}, nil)
-	assertPicked(t, h.pick("sk-team", map[string]any{"pinned_auth_id": "id-own2"}, "id-own", "id-own2"), "id-own2")
+	assertDelegated(t, h.pick("sk-team", map[string]any{"pinned_auth_id": "id-own2"}, "id-own", "id-own2"), "id-own")
 	assertRejected(t, h.pick("sk-team", map[string]any{"pinned_auth_id": "id-lend"}, "id-own", "id-lend"))
 }
 
@@ -337,16 +376,16 @@ func TestAmbiguousAuthIndexIsSkipped(t *testing.T) {
 	h.host.auths = append(h.host.auths, pluginapi.HostAuthFileEntry{ID: "id-twin", AuthIndex: "own", Provider: "claude"})
 	h.setPolicy("sk-team", []string{"own", "own2"}, nil)
 	h.now = h.now.Add(authIndexTTL)
-	assertPicked(t, h.pick("sk-team", nil, "id-own", "id-twin", "id-own2"), "id-own2")
+	assertDelegated(t, h.pick("sk-team", nil, "id-own", "id-twin", "id-own2"), "id-own", "id-twin")
 }
 
 func TestNewConnectionResolvesOnMiss(t *testing.T) {
 	h := newHarness(t, "")
 	h.setPolicy("sk-team", []string{"fresh", "own"}, nil)
-	assertPicked(t, h.pick("sk-team", nil, "id-own", "id-fresh"), "id-own")
+	assertDelegated(t, h.pick("sk-team", nil, "id-own", "id-fresh"), "id-fresh")
 	h.host.auths = append(h.host.auths, claudeAuth("fresh"))
 	h.now = h.now.Add(authIndexMinRefresh)
-	assertPicked(t, h.pick("sk-team", nil, "id-own", "id-fresh"), "id-fresh")
+	assertDelegated(t, h.pick("sk-team", nil, "id-own", "id-fresh"))
 }
 
 func TestOthersAttribution(t *testing.T) {
@@ -404,7 +443,7 @@ func TestPassiveHeadersUpdateQuota(t *testing.T) {
 	if quota == nil || quota.FiveHourRemaining != 75 || quota.WeeklyRemaining != 90 {
 		t.Fatalf("quota = %+v", quota)
 	}
-	assertPicked(t, h.pick("sk-team", nil, "id-lend"), "id-lend")
+	assertDelegated(t, h.pick("sk-team", nil, "id-lend"))
 }
 
 func TestPollerRefreshCadence(t *testing.T) {
@@ -526,8 +565,8 @@ func TestAPIKeyConnectionsRouteButNeverShare(t *testing.T) {
 		t.Errorf("oauth connection kind = %q", c.Kind)
 	}
 	h.setPolicy("sk-team", []string{"or", "ck"}, nil)
-	assertPicked(t, h.pick("sk-team", nil, "id-own", "claude:apikey:ea2edd563901", "openai-compatibility:openrouter:d1d6b4340e6e"), "openai-compatibility:openrouter:d1d6b4340e6e")
-	assertPicked(t, h.pick("sk-team", nil, "id-own", "claude:apikey:ea2edd563901"), "claude:apikey:ea2edd563901")
+	assertDelegated(t, h.pick("sk-team", nil, "id-own", "claude:apikey:ea2edd563901", "openai-compatibility:openrouter:d1d6b4340e6e"), "id-own")
+	assertDelegated(t, h.pick("sk-team", nil, "id-own", "claude:apikey:ea2edd563901"), "id-own")
 	assertRejected(t, h.pick("sk-team", nil, "id-own"))
 	if status, _ := h.manage("POST", managementBase+"/quota/refresh", map[string]string{"auth_index": "ck"}); status != 400 {
 		t.Errorf("quota refresh on an API key = %d, want 400", status)

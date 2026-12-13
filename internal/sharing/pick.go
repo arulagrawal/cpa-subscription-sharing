@@ -51,8 +51,7 @@ func metadataString(metadata map[string]any, key string) string {
 	return strings.TrimSpace(value)
 }
 
-// decide is the scheduler: unscoped keys go to CPA's built-in scheduler, scoped keys
-// take the first permitted candidate in policy order, and anything else fails closed.
+// Return exclusions without claiming the pick so CPA applies its configured selector.
 func decide(req pluginapi.SchedulerPickRequest, in pickInput) pluginapi.SchedulerPickResponse {
 	scope := metadataString(req.Options.Metadata, callerScopeKey)
 	if scope == "" {
@@ -65,17 +64,25 @@ func decide(req pluginapi.SchedulerPickRequest, in pickInput) pluginapi.Schedule
 	if !scoped {
 		return pluginapi.SchedulerPickResponse{}
 	}
-	available := make(map[string]bool, len(req.Candidates))
-	for _, candidate := range req.Candidates {
-		available[candidate.ID] = true
-	}
 	pin := metadataString(req.Options.Metadata, pinnedAuthKey)
+	allowed := make(map[string]bool, len(policy.Primary)+len(policy.Shared))
 	for _, index := range allowedIndexes(policy, in) {
-		id := in.authIDs[index]
-		if id == "" || !available[id] || (pin != "" && id != pin) {
-			continue
+		if id := in.authIDs[index]; id != "" && (pin == "" || id == pin) {
+			allowed[id] = true
 		}
-		return pluginapi.SchedulerPickResponse{Handled: true, AuthID: id}
 	}
-	return scopedUnavailable
+	var excluded []string
+	for _, candidate := range req.Candidates {
+		// CPA trims exclusions and drops empty IDs. Never delegate an ambiguous ID.
+		if candidate.ID == "" || candidate.ID != strings.TrimSpace(candidate.ID) {
+			return scopedUnavailable
+		}
+		if !allowed[candidate.ID] {
+			excluded = append(excluded, candidate.ID)
+		}
+	}
+	if len(excluded) == len(req.Candidates) {
+		return scopedUnavailable
+	}
+	return pluginapi.SchedulerPickResponse{ExcludeCandidates: excluded}
 }

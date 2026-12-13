@@ -20,8 +20,8 @@ func TestRegistration(t *testing.T) {
 	if err := json.Unmarshal(h.call("plugin.reconfigure", map[string]any{"config_yaml": []byte("data_dir: " + h.dir)}), &reg); err != nil {
 		t.Fatal(err)
 	}
-	if reg.SchemaVersion != 6 {
-		t.Errorf("schema_version = %d, want 6", reg.SchemaVersion)
+	if reg.SchemaVersion < 11 {
+		t.Errorf("schema_version = %d, unsafe without candidate exclusions", reg.SchemaVersion)
 	}
 	for _, capability := range []string{"scheduler", "scheduler_across_priorities", "management_api", "usage_plugin"} {
 		if !reg.Capabilities[capability] {
